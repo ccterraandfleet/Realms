@@ -1,26 +1,26 @@
-import{bells,enroll,bellStep,intent,touchBell}from './black-bell.js?v=world-20261130-blackbell';
-import{startLot,runLot,orphanLot}from'./grain-yard.js?v=world-20261130-blackbell';
-import{reservePatch,patchSite,cropStage}from'./grain-plots.js?v=world-20261130-blackbell';
-import{nextArrivals}from'./growth-outlook.js?v=world-20261130-blackbell';
-import{bunkAction,tickBunk}from'./spur-bunk.js?v=world-20261130-blackbell';
-import{trackCover}from'./rock-cover.js?v=world-20261130-blackbell';
-import{pilotMove,inside}from'./spur-pilot.js?v=world-20261130-blackbell';
-import{beginLabor,advanceLabor,crewStep}from'./quarry-labor.js?v=world-20261130-blackbell';
+import{bells,enroll,bellStep,intent,touchBell}from './black-bell.js?v=world-20261130-blackbell2';
+import{startLot,runLot,orphanLot}from'./grain-yard.js?v=world-20261130-blackbell2';
+import{reservePatch,patchSite,cropStage}from'./grain-plots.js?v=world-20261130-blackbell2';
+import{nextArrivals}from'./growth-outlook.js?v=world-20261130-blackbell2';
+import{bunkAction,tickBunk}from'./spur-bunk.js?v=world-20261130-blackbell2';
+import{trackCover}from'./rock-cover.js?v=world-20261130-blackbell2';
+import{pilotMove,inside}from'./spur-pilot.js?v=world-20261130-blackbell2';
+import{beginLabor,advanceLabor,crewStep}from'./quarry-labor.js?v=world-20261130-blackbell2';
 
-import{F,sail}from'./westmere-ferry.js?v=world-20261130-blackbell';
-import{B,open,onDeck,floorHeight}from'./westmere-bridge.js?v=world-20261130-blackbell';
-import{naturalFeatureAt}from'./natural-geography.js?v=world-20261130-blackbell';
-import {terrainHeight,TERRAIN_REVISION} from './world-terrain.js?v=world-20261130-blackbell';
-import {initMounts,mountHorse,dismountHorse,feedHorse,stepMounts,assertMounts,constrainMountPassage} from './mounts.js?v=world-20261130-blackbell';
-import {navigationFor} from './navigation.js?v=world-20261130-blackbell';
-import {WORK_SITES,actorRadius} from './structures.js?v=world-20261130-blackbell';
-import {initLoads,spillMaterials,collectLoad,assignRecovery,assertLoads} from './material-loads.js?v=world-20261130-blackbell';
-import {assertEarth,spillEarthCargo} from './earthworks.js?v=world-20261130-blackbell';
-import {awardProduction,awardDelivery,workSeconds,assertProgression} from './progression.js?v=world-20261130-blackbell';
-import {initializeWork,workforce,createWorkOrder,assignWorker,orderBlock,finishWorkOrder,changeOrder,staffingTarget,reserveFloor,assertWork,bestOrder,releaseWorker} from './work-orders.js?v=world-20261130-blackbell';
-import {Fighter,Duel,WEAPONS,CFG} from './chiv.core.js?v=world-20261130-blackbell';
-import {bladeContact,faces} from './chiv.contact.js?v=world-20261130-blackbell';
-import {makeChivBrain,chivThink} from './chiv.ai.js?v=world-20261130-blackbell';
+import{F,sail}from'./westmere-ferry.js?v=world-20261130-blackbell2';
+import{B,open,onDeck,floorHeight}from'./westmere-bridge.js?v=world-20261130-blackbell2';
+import{naturalFeatureAt}from'./natural-geography.js?v=world-20261130-blackbell2';
+import {terrainHeight,TERRAIN_REVISION} from './world-terrain.js?v=world-20261130-blackbell2';
+import {initMounts,mountHorse,dismountHorse,feedHorse,stepMounts,assertMounts,constrainMountPassage} from './mounts.js?v=world-20261130-blackbell2';
+import {navigationFor} from './navigation.js?v=world-20261130-blackbell2';
+import {WORK_SITES,actorRadius} from './structures.js?v=world-20261130-blackbell2';
+import {initLoads,spillMaterials,collectLoad,assignRecovery,assertLoads} from './material-loads.js?v=world-20261130-blackbell2';
+import {assertEarth,spillEarthCargo} from './earthworks.js?v=world-20261130-blackbell2';
+import {awardProduction,awardDelivery,workSeconds,assertProgression} from './progression.js?v=world-20261130-blackbell2';
+import {initializeWork,workforce,createWorkOrder,assignWorker,orderBlock,finishWorkOrder,changeOrder,staffingTarget,reserveFloor,assertWork,bestOrder,releaseWorker} from './work-orders.js?v=world-20261130-blackbell2';
+import {Fighter,Duel,WEAPONS,CFG} from './chiv.core.js?v=world-20261130-blackbell2';
+import {bladeContact,faces} from './chiv.contact.js?v=world-20261130-blackbell2';
+import {makeChivBrain,chivThink} from './chiv.ai.js?v=world-20261130-blackbell2';
 export const VERSION='houses-0.1';
 export const GOODS=['grain','timber','clay','ore','iron','bricks','arms'];
 export function headwearChoiceOf(a){return a.headwear||(a.helm&&a.helm!=='nasal'?a.helm:'auto');}
@@ -94,7 +94,7 @@ export class Society{
    case'dodge':this.queued.set(a.id,{dodge:['left','right','back'].includes(cmd.dir)?cmd.dir:'back'});break;
    case'role':need(own(ROLES,cmd.role)&&!['steward','hauler'].includes(cmd.role),'invalid role');need(!a.formation,'Stand down first.');if(a.work?.phase==='collect')a.work=null;if(a.work){a.pendingRole=cmd.role;a.finishShift=true;a.auto=true;result.queued=true;break;}a.role=cmd.role;a.auto=false;a.target=null;note(s,'profession',`${a.name} took up work as ${ROLES[a.role].name.toLowerCase()}.`,h.id);break;
    case'foundingGuide':need(s.founding&&a.house==='rowan','Founding guide unavailable');s.founding.hidden=!s.founding.hidden;break;
-   case'work':need(ROLES[a.role]?.out,'Choose a production profession first.');if(a.auto&&a.work)a.finishShift=!a.finishShift;else{a.auto=!a.auto;a.finishShift=false;}break;
+   case'work':need(ROLES[a.role]?.out,'Choose a production profession first.');if(s.bell&&!s.bell.result&&!a.bellWork){a.bellWork=true;a.auto=true;a.finishShift=false;break;}if(a.auto&&a.work)a.finishShift=!a.finishShift;else{a.auto=!a.auto;a.finishShift=false;}break;
    case'equip':need(dist(a,h)<9,'Visit your House armoury.');need(a.f.alive&&a.f.state==='idle','Cannot equip during combat.');need(!a.equipped,'Already equipped.');need(h.store.arms>=1,'Your armoury needs crafted arms.');h.store.arms--;a.equipped='weapon:'+ ++s.seq;a.shield=100;ledger(s,'equip',h.id,a.id,{arms:1});break;
    case'pickupCargo':{const l=collectLoad(s,a,cmd.id);ledger(s,'cargo-recovery',l.id,a.id,l.goods);break;}
    case'dropCargo':{need(a.f.alive&&total(a.cargo)>0,'No carried cargo to drop.');this.spillCargo(a);break;}
@@ -169,7 +169,7 @@ export class Society{
   else if(intent(s,a)){let t=intent(s,a),r=s.bell.rally;if(r?.house===a.house&&r.until>s.time&&s.bell.carrier!==a.id)t=r;this.move(a,t,s.bell.carrier===a.id?1.7:2.45,dt);}
   else if(a.formation&&a.target)this.move(a,a.target,2.8,dt);
   else if(a.role==='soldier'&&!a.recoveryLoad){const h=s.houses[a.house];this.move(a,{x:h.x+9+Math.sin(s.time*.12+Number(a.id.split(':')[1]))*4,z:h.z+7+Math.cos(s.time*.12+Number(a.id.split(':')[1]))*4},1.2,dt);}
-  if(a.baseline&&a.role==='hauler'&&!a.work)a.actingRole=s.houses[a.house].store.grain<(s.houses[a.house].flex+s.houses[a.house].baseline)*2?'farmer':null;this.production(a,dt);
+  if(a.baseline&&a.role==='hauler'&&!a.work)a.actingRole=s.houses[a.house].store.grain<(s.houses[a.house].flex+s.houses[a.house].baseline)*2?'farmer':null;if(!s.bell||s.bell.result||!a.member||a.bellWork)this.production(a,dt);
  }
  const bodies=Object.values(s.actors).filter(a=>a.f.alive&&!a.mountId);for(let pass=0;pass<3;pass++)for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){const a=bodies[i],b=bodies[j];let dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);const separation=actorRadius(a)+actorRadius(b);if(d>=separation)continue;if(d<.00001){dx=(i%2?1:-1)*.001;dz=.001;d=Math.hypot(dx,dz);}const push=(separation-d)*.5;a.x-=dx/d*push;a.z-=dz/d*push;b.x+=dx/d*push;b.z+=dz/d*push;}
  for(const a of bodies){const p=pilotMove(s,before.get(a.id)||a,a,actorRadius(a))||navigationFor(s,actorRadius(a)).slide(before.get(a.id)||a,a);const safe=constrainMountPassage(s,a,before.get(a.id)||a,p);a.x=safe.x;a.z=safe.z;}

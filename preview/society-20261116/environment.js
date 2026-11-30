@@ -1,14 +1,14 @@
-import{dressMarches,marchesLight}from './marches-art.js?v=world-20261130-blackbell';
-import{cropStage}from'./grain-plots.js?v=world-20261130-blackbell';
-import{patchForStalk}from'./grain-plots.js?v=world-20261130-blackbell';
-import {groundHeight,visibleTrees} from './map-geography.js?v=world-20261130-blackbell';
-import {partitionInstances} from './scenery-batching.js?v=world-20261130-blackbell';
-import {cottageDimensions} from './structures.js?v=world-20261130-blackbell';
+import{dressMarches,marchesLight}from './marches-art.js?v=world-20261130-blackbell2';
+import{cropStage}from'./grain-plots.js?v=world-20261130-blackbell2';
+import{patchForStalk}from'./grain-plots.js?v=world-20261130-blackbell2';
+import {groundHeight,visibleTrees} from './map-geography.js?v=world-20261130-blackbell2';
+import {partitionInstances} from './scenery-batching.js?v=world-20261130-blackbell2';
+import {cottageDimensions} from './structures.js?v=world-20261130-blackbell2';
 import * as THREE from 'three';
-import {RGBELoader} from './lib/loaders/RGBELoader.js?v=world-20261130-blackbell';
-import {GLTFLoader} from './lib/loaders/GLTFLoader.js?v=world-20261130-blackbell';
-import {mergeGeometries} from './lib/utils/BufferGeometryUtils.js?v=world-20261130-blackbell';
-import {hash} from './society.js?v=world-20261130-blackbell';
+import {RGBELoader} from './lib/loaders/RGBELoader.js?v=world-20261130-blackbell2';
+import {GLTFLoader} from './lib/loaders/GLTFLoader.js?v=world-20261130-blackbell2';
+import {mergeGeometries} from './lib/utils/BufferGeometryUtils.js?v=world-20261130-blackbell2';
+import {hash} from './society.js?v=world-20261130-blackbell2';
 const V=THREE.Vector3,M=THREE.Matrix4,Q=THREE.Quaternion;
 const height=groundHeight;
 export class EnvironmentArt{

@@ -36,9 +36,9 @@
  *    keep turning at the limit while the hitbox is live.
  * =========================================================================== */
 
-import { WEAPONS, DEFAULTS } from './chiv.data.js?v=world-20261130-blackbell';
+import { WEAPONS, DEFAULTS } from './chiv.data.js?v=world-20261130-blackbell2';
 
-import { STYLES, styleById, zoneOf, lineOf } from './chiv.styles.js?v=world-20261130-blackbell';
+import { STYLES, styleById, zoneOf, lineOf } from './chiv.styles.js?v=world-20261130-blackbell2';
 
 export const CFG = {
   HP: 100,

@@ -1,5 +1,5 @@
-import{shapeFrame}from './resident-anatomy.js?v=world-20261130-blackbell';import{workerHand,hairGeometry}from './anatomy.js?v=world-20261130-blackbell';
-import{dressResident}from './resident-dress.js?v=world-20261130-blackbell';
+import{shapeFrame}from './resident-anatomy.js?v=world-20261130-blackbell2';import{workerHand,hairGeometry}from './anatomy.js?v=world-20261130-blackbell2';
+import{dressResident}from './resident-dress.js?v=world-20261130-blackbell2';
 /* ===========================================================================
  * SOLDIER: original armour, clothing and rig with a CC0 anatomical head
  * ===========================================================================
@@ -29,8 +29,8 @@ import{dressResident}from './resident-dress.js?v=world-20261130-blackbell';
  * =========================================================================== */
 
 import * as THREE from 'three';
-import {anatomicalHead,headCapSections,skinColor} from './anatomy.js?v=world-20261130-blackbell';
-import { mergeGeometries } from './lib/BufferGeometryUtils.js?v=world-20261130-blackbell';
+import {anatomicalHead,headCapSections,skinColor} from './anatomy.js?v=world-20261130-blackbell2';
+import { mergeGeometries } from './lib/BufferGeometryUtils.js?v=world-20261130-blackbell2';
 
 /* ------------------------------------------------------------------ skeleton
  * Heights in metres for a 1.80m man. Bone rest positions are absolute here and

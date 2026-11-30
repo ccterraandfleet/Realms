@@ -1,4 +1,4 @@
-import{facePoint}from './resident-anatomy.js?v=world-20261130-blackbell';
+import{facePoint}from './resident-anatomy.js?v=world-20261130-blackbell2';
 import * as THREE from 'three';
 let data=null,handData=null;const skinSets=new Map();
 export async function loadAnatomy(){if(data&&skinSets.size)return data;const response=await fetch('./anatomy/head.json');if(!response.ok)throw Error(`Head asset unavailable: ${response.status}`);data=await response.json();{const s=1.10,base=1.44,P=data.positions,N=data.normals;for(let i=0;i<P.length;i+=3){P[i]*=s;P[i+1]=base+(P[i+1]-base)*s;P[i+2]=.028+(P[i+2]-.028)*s}for(let i=0;i<N.length;i+=3)N[i]=N[i];const drop=.022;for(let i=1;i<P.length;i+=3)P[i]-=drop;data.eyes=data.eyes.map(([x,y,z])=>[x*s,base+(y-base)*s-drop,.028+(z-.028)*s]);data.head_scale=s;data.head_scale_base=base;data.head_drop=drop;}if(data.license!=='CC0-1.0'||data.positions.length!==data.normals.length)throw Error('Invalid head asset');const hr=await fetch('./anatomy/hand.json');if(!hr.ok)throw Error('Worker hand unavailable');handData=await hr.json();await loadSkinSets();return data;}
