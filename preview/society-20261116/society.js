@@ -1,25 +1,26 @@
-import{startLot,runLot,orphanLot}from'./grain-yard.js?v=world-20261130-crossroads2';
-import{reservePatch,patchSite,cropStage}from'./grain-plots.js?v=world-20261130-crossroads2';
-import{nextArrivals}from'./growth-outlook.js?v=world-20261130-crossroads2';
-import{bunkAction,tickBunk}from'./spur-bunk.js?v=world-20261130-crossroads2';
-import{trackCover}from'./rock-cover.js?v=world-20261130-crossroads2';
-import{pilotMove,inside}from'./spur-pilot.js?v=world-20261130-crossroads2';
-import{beginLabor,advanceLabor,crewStep}from'./quarry-labor.js?v=world-20261130-crossroads2';
+import{bells,enroll,bellStep,intent,touchBell}from './black-bell.js?v=world-20261130-blackbell';
+import{startLot,runLot,orphanLot}from'./grain-yard.js?v=world-20261130-blackbell';
+import{reservePatch,patchSite,cropStage}from'./grain-plots.js?v=world-20261130-blackbell';
+import{nextArrivals}from'./growth-outlook.js?v=world-20261130-blackbell';
+import{bunkAction,tickBunk}from'./spur-bunk.js?v=world-20261130-blackbell';
+import{trackCover}from'./rock-cover.js?v=world-20261130-blackbell';
+import{pilotMove,inside}from'./spur-pilot.js?v=world-20261130-blackbell';
+import{beginLabor,advanceLabor,crewStep}from'./quarry-labor.js?v=world-20261130-blackbell';
 
-import{F,sail}from'./westmere-ferry.js?v=world-20261130-crossroads2';
-import{B,open,onDeck,floorHeight}from'./westmere-bridge.js?v=world-20261130-crossroads2';
-import{naturalFeatureAt}from'./natural-geography.js?v=world-20261130-crossroads2';
-import {terrainHeight,TERRAIN_REVISION} from './world-terrain.js?v=world-20261130-crossroads2';
-import {initMounts,mountHorse,dismountHorse,feedHorse,stepMounts,assertMounts,constrainMountPassage} from './mounts.js?v=world-20261130-crossroads2';
-import {navigationFor} from './navigation.js?v=world-20261130-crossroads2';
-import {WORK_SITES,actorRadius} from './structures.js?v=world-20261130-crossroads2';
-import {initLoads,spillMaterials,collectLoad,assignRecovery,assertLoads} from './material-loads.js?v=world-20261130-crossroads2';
-import {assertEarth,spillEarthCargo} from './earthworks.js?v=world-20261130-crossroads2';
-import {awardProduction,awardDelivery,workSeconds,assertProgression} from './progression.js?v=world-20261130-crossroads2';
-import {initializeWork,workforce,createWorkOrder,assignWorker,orderBlock,finishWorkOrder,changeOrder,staffingTarget,reserveFloor,assertWork,bestOrder,releaseWorker} from './work-orders.js?v=world-20261130-crossroads2';
-import {Fighter,Duel,WEAPONS,CFG} from './chiv.core.js?v=world-20261130-crossroads2';
-import {bladeContact,faces} from './chiv.contact.js?v=world-20261130-crossroads2';
-import {makeChivBrain,chivThink} from './chiv.ai.js?v=world-20261130-crossroads2';
+import{F,sail}from'./westmere-ferry.js?v=world-20261130-blackbell';
+import{B,open,onDeck,floorHeight}from'./westmere-bridge.js?v=world-20261130-blackbell';
+import{naturalFeatureAt}from'./natural-geography.js?v=world-20261130-blackbell';
+import {terrainHeight,TERRAIN_REVISION} from './world-terrain.js?v=world-20261130-blackbell';
+import {initMounts,mountHorse,dismountHorse,feedHorse,stepMounts,assertMounts,constrainMountPassage} from './mounts.js?v=world-20261130-blackbell';
+import {navigationFor} from './navigation.js?v=world-20261130-blackbell';
+import {WORK_SITES,actorRadius} from './structures.js?v=world-20261130-blackbell';
+import {initLoads,spillMaterials,collectLoad,assignRecovery,assertLoads} from './material-loads.js?v=world-20261130-blackbell';
+import {assertEarth,spillEarthCargo} from './earthworks.js?v=world-20261130-blackbell';
+import {awardProduction,awardDelivery,workSeconds,assertProgression} from './progression.js?v=world-20261130-blackbell';
+import {initializeWork,workforce,createWorkOrder,assignWorker,orderBlock,finishWorkOrder,changeOrder,staffingTarget,reserveFloor,assertWork,bestOrder,releaseWorker} from './work-orders.js?v=world-20261130-blackbell';
+import {Fighter,Duel,WEAPONS,CFG} from './chiv.core.js?v=world-20261130-blackbell';
+import {bladeContact,faces} from './chiv.contact.js?v=world-20261130-blackbell';
+import {makeChivBrain,chivThink} from './chiv.ai.js?v=world-20261130-blackbell';
 export const VERSION='houses-0.1';
 export const GOODS=['grain','timber','clay','ore','iron','bricks','arms'];
 export function headwearChoiceOf(a){return a.headwear||(a.helm&&a.helm!=='nasal'?a.helm:'auto');}
@@ -43,6 +44,7 @@ export function freshWorld(founding=false){
 }
 // An opt-in fresh-world charter. Existing SQLite saves and practice worlds are untouched.
 export function borderWorld(){const s=freshWorld();delete s.houses.vale;s.regions=[{id:'crossroads',name:'The Crossroads',x:0,z:0,owner:null}];s.actors={};s.history=[];s.campaign='border';s.treasuryInitial=1800;for(const h of Object.values(s.houses)){Object.assign(h,{land:[],beds:5,baseline:1,flex:4,hearth:true});h.store.grain=0;h.buildings.push({id:++s.seq,kind:'hearth',x:h.x,z:h.z-10});['farmer','farmer','forester','soldier','soldier'].forEach((r,i)=>newResident(s,h,r,i===0));note(s,'founding',`${h.name} holds a border charter. Feed the levy and secure the Crossroads to commission a watchtower.`,h.id)}return s}
+export function bellWorld(){return bells(borderWorld())}
 function newResident(s,h,role,baseline=false){const id=`resident:${++s.seq}`,i=Object.keys(s.actors).length;const f=new Fighter(id,1,'Longsword');s.actors[id]={id,name:names[i%names.length],house:h.id,baseline,member:null,onlineUntil:0,role,x:h.x+(i%4)*1.4-2,z:h.z+5+Math.floor(i%12/4)*1.5,yaw:Math.PI,coins:0,work:null,auto:false,cargo:{},target:null,formation:null,equipped:null,shield:100,helm:'nasal',palette:h.color,deadUntil:0,input:{},lastMoveAt:0,f};return s.actors[id];}
 function note(s,type,text,house=null){s.history.push({id:++s.seq,t:s.time,type,text,house});if(s.history.length>90)s.history.shift();}
 function ledger(s,kind,from,to,goods={},coins=0){s.ledger.push({id:++s.seq,t:s.time,kind,from,to,goods:copy(goods),coins});if(s.ledger.length>180)s.ledger.shift();}
@@ -69,13 +71,15 @@ export class Society{
  let a=this.actor(user),h=a&&s.houses[a.house],result={ok:true};
  if(cmd.type==='join'){
   if(a){a.onlineUntil=s.time+20;result.actor=a.id;}
-  else{const houseId=cmd.house||'rowan';need(own(s.houses,houseId),'unknown house');h=s.houses[houseId];const advertised=workforce(s,h.id,ROLES).filter(r=>r.playerDeficit>0&&r.vacantSeats>0).map(r=>r.role);if(cmd.role){need(own(ROLES,cmd.role),'Unknown profession.');const post=workforce(s,h.id,ROLES).find(p=>p.role===cmd.role);need(post&&post.playerDeficit>0&&post.vacantSeats>0,'This House has no matching vacant role.');}a=Object.values(s.actors).find(x=>x.house===h.id&&advertised.includes(x.role)&&(!cmd.role||x.role===cmd.role)&&x.id!==s.highstoneYard?.worker&&!x.baseline&&!x.member&&!x.formation&&!x.inCombat&&x.f.alive);need(a,'No vacant, safely transferable seat in this House.');a.pendingRecovery=null;if(!total(a.cargo))a.recoveryLoad=null;a.pendingOrder=null;a.pendingRole=null;a.member=user;a.onlineUntil=s.time+20;a.name=String(cmd.name||'Wayfarer').replace(/[<>\x00-\x1f]/g,'').trim().slice(0,24)||'Wayfarer';a.auto=!!a.work;if(a.work&&a.orderId)a.releaseOrderAfterDelivery=true;else{a.orderId=null;a.orderPinned=false;}a.target=null;a.input={};s.players[user]={actor:a.id,joined:s.time};if(!h.leader){h.leader=user;note(s,'succession',`${a.name} accepted stewardship of ${h.name}.`,h.id);}note(s,'membership',`${a.name} occupies one flexible seat. No additional resident was created.`,h.id);result.actor=a.id;}
+  else{const houseId=cmd.house||'rowan';need(own(s.houses,houseId),'unknown house');h=s.houses[houseId];const advertised=workforce(s,h.id,ROLES).filter(r=>r.playerDeficit>0&&r.vacantSeats>0).map(r=>r.role);if(cmd.role){need(own(ROLES,cmd.role),'Unknown profession.');const post=workforce(s,h.id,ROLES).find(p=>p.role===cmd.role);need(post&&post.playerDeficit>0&&post.vacantSeats>0,'This House has no matching vacant role.');}a=Object.values(s.actors).find(x=>x.house===h.id&&advertised.includes(x.role)&&(!cmd.role||x.role===cmd.role)&&x.id!==s.highstoneYard?.worker&&!x.baseline&&!x.member&&!x.formation&&!x.inCombat&&x.f.alive);need(a,'No vacant, safely transferable seat in this House.');a.pendingRecovery=null;if(!total(a.cargo))a.recoveryLoad=null;a.pendingOrder=null;a.pendingRole=null;a.member=user;a.onlineUntil=s.time+20;a.name=String(cmd.name||'Wayfarer').replace(/[<>\x00-\x1f]/g,'').trim().slice(0,24)||'Wayfarer';a.auto=!!a.work;if(a.work&&a.orderId)a.releaseOrderAfterDelivery=true;else{a.orderId=null;a.orderPinned=false;}a.target=null;a.input={};s.players[user]={actor:a.id,joined:s.time};if(!h.leader){h.leader=user;note(s,'succession',`${a.name} accepted stewardship of ${h.name}.`,h.id);}note(s,'membership',`${a.name} occupies one flexible seat. No additional resident was created.`,h.id);result.actor=a.id;enroll(s,a);}
  }else{
   need(a,'Join a House first.');a.onlineUntil=s.time+20;
   const leader=()=>need(h.leader===user,'Only your House steward can authorize that.');
   if(a.mountId)need(['input','dismount','appearance','order'].includes(cmd.type),'Dismount before fighting, working or handling cargo.');
   const stowShovel=a.shovelOut&&['equip','attack','mount','sampleRock','cutPilot','work','pickup','pickupCargo'].includes(cmd.type);if(stowShovel){need(!a.shovelLitres&&!a.labor,'Tip the shovel and finish the stroke first.');}
   switch(cmd.type){
+   case'bellLift':touchBell(s,a);break;
+   case'bellRally':{if(!s.bell?.side||s.bell.result||!a.f.alive)throw Error('No active alarm.');if(s.time<(s.bell.cool??0))throw Error('The watch is already rallying.');if(h.store.timber<2)throw Error('Need two timber for the signal.');h.store.timber-=2;ledger(s,'alarm',h.id,'signal fire',{timber:2});s.bell.rally={x:a.x,z:a.z,house:a.house,until:s.time+15};s.bell.cool=s.time+20;break;}
    case'mount':mountHorse(s,a,cmd.id);break;
    case'dismount':dismountHorse(s,a);break;
    case'feedMount':{const amount=feedHorse(s,a,cmd.id);ledger(s,'horse-feed',h.id,cmd.id,{grain:amount});break;}
@@ -156,12 +160,13 @@ export class Society{
   for(let i=0;i<alive.length;i++){const a=s.actors[alive[i]],x=f.x+(i%3-1)*1.35,z=f.z+Math.floor(i/3)*1.6;a.target={x,z};}
   if(f.claim){const r=s.regions.find(r=>r.id===f.claim),enemy=Object.values(s.actors).some(a=>a.f.alive&&this.hostile({house:f.house},a)&&dist(a,r)<12);if(r&&dist(f,r)<8&&alive.filter(id=>dist(s.actors[id],r)<8).length>=2&&!enemy&&f.food>0){f.claimT+=dt;if(f.claimT>=15){const old=r.owner;if(old)s.houses[old].land=s.houses[old].land.filter(x=>x!==r.id);r.owner=f.house;if(!s.houses[f.house].land.includes(r.id))s.houses[f.house].land.push(r.id);note(s,'territory',`${s.houses[f.house].name} secured ${r.name} through supplied occupation.`,f.house);f.claim=null;f.order='hold';}}else f.claimT=0;}
  }
- stepMounts(s,dt);for(const rider of Object.values(s.actors))if(rider.mountNotice){before.set(rider.id,{x:rider.x,z:rider.z});note(s,'mount',rider.mountNotice,rider.house);rider.mountNotice=null;}this.combat(dt);
+ bellStep(s,dt);stepMounts(s,dt);for(const rider of Object.values(s.actors))if(rider.mountNotice){before.set(rider.id,{x:rider.x,z:rider.z});note(s,'mount',rider.mountNotice,rider.house);rider.mountNotice=null;}this.combat(dt);
  for(const a of Object.values(s.actors)){
-  if(!a.f.alive){a.labor=null;if(s.highstoneYard?.worker===a.id)s.highstoneYard.worker=null;if(s.time>=a.deadUntil){const h=s.houses[a.house];if(h.store.grain<3)continue;h.store.grain-=3;a.f=new Fighter(a.id,1,'Longsword');a.x=h.x;a.z=h.z+6;a.spar=null;a.input={};a.auto=false;a.formation=null;s.formations.forEach(f=>f.members=f.members.filter(id=>id!==a.id));}continue;}
+  if(!a.f.alive){a.labor=null;if(s.highstoneYard?.worker===a.id)s.highstoneYard.worker=null;if(!(s.bell&&!s.bell.result&&a.revenant)&&s.time>=a.deadUntil){const h=s.houses[a.house];if(h.store.grain<3)continue;h.store.grain-=3;a.f=new Fighter(a.id,1,'Longsword');a.x=h.x;a.z=h.z+6;a.spar=null;a.input={};a.auto=false;a.formation=null;s.formations.forEach(f=>f.members=f.members.filter(id=>id!==a.id));}continue;}
   if(a.spar&&s.time>a.sparUntil)a.spar=null;
   if(a.mountId||a.inCombat){a.labor=null;continue;}if(crewStep(this,a,dt))continue;if(a.labor){advanceLabor(s,a,dt,this.isOnline(a)&&a.input?.dig);if(a.labor)continue;}
   if(this.isOnline(a)){const i=a.input||{};if(i.x||i.z){const len=Math.max(1,Math.hypot(i.x,i.z)),speed=a.quarryLoad?2.2:i.sprint?6:4.3;const side=-i.x/len,forward=i.z/len;this.translate(a,(side*Math.cos(a.yaw)+forward*Math.sin(a.yaw))*speed*dt,(-side*Math.sin(a.yaw)+forward*Math.cos(a.yaw))*speed*dt);}}
+  else if(intent(s,a)){let t=intent(s,a),r=s.bell.rally;if(r?.house===a.house&&r.until>s.time&&s.bell.carrier!==a.id)t=r;this.move(a,t,s.bell.carrier===a.id?1.7:2.45,dt);}
   else if(a.formation&&a.target)this.move(a,a.target,2.8,dt);
   else if(a.role==='soldier'&&!a.recoveryLoad){const h=s.houses[a.house];this.move(a,{x:h.x+9+Math.sin(s.time*.12+Number(a.id.split(':')[1]))*4,z:h.z+7+Math.cos(s.time*.12+Number(a.id.split(':')[1]))*4},1.2,dt);}
   if(a.baseline&&a.role==='hauler'&&!a.work)a.actingRole=s.houses[a.house].store.grain<(s.houses[a.house].flex+s.houses[a.house].baseline)*2?'farmer':null;this.production(a,dt);
