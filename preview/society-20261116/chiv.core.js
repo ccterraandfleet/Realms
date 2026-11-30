@@ -36,9 +36,9 @@
  *    keep turning at the limit while the hitbox is live.
  * =========================================================================== */
 
-import { WEAPONS, DEFAULTS } from './chiv.data.js?v=world-20261129-border1';
+import { WEAPONS, DEFAULTS } from './chiv.data.js?v=world-20261130-crossroads2';
 
-import { STYLES, styleById, zoneOf, lineOf } from './chiv.styles.js?v=world-20261129-border1';
+import { STYLES, styleById, zoneOf, lineOf } from './chiv.styles.js?v=world-20261130-crossroads2';
 
 export const CFG = {
   HP: 100,
@@ -197,6 +197,7 @@ export class Fighter {
   startAttack(name, { alt = false, clock = 0, combo = false } = {}) {
     const ph = phases(this.weapon, name);
     if (!ph) return false;
+    if (clock < (this.reboundUntil ?? -99) && !(clock < this.riposteUntil && ['slash','overhead','stab'].includes(TYPE_OF[name]))) return false;
     if (!this.canStartAttack() || clock < this.exhaustedUntil) return false;
     if(this.stam < ph.stamina || clock < (this.cooldowns[name] ?? -99)) return false;
 
@@ -543,7 +544,7 @@ export class Duel {
         def.counterAttemptUntil=-99;def.activeParryUntil=this.clock+.4;
         this.emit('counter',{who:def.id,vs:att.id,attack:a.name,contactU:a.contactU});
       }else{def.stats.blocked++;this.emit('activeparry',{who:def.id,vs:att.id,attack:a.name,contactU:a.contactU});}
-      att.state='recovery';att.stateT=0;att.stateDur=a.blocked;att.guardLock=Math.max(att.guardLock,.08);return;
+      att.state='recovery';att.stateT=0;att.stateDur=a.blocked;att.reboundUntil=this.clock+a.blocked;att.guardLock=Math.max(att.guardLock,.08);return;
     }
     const type = a.type;
     const isKick = type === 'kick';
@@ -559,7 +560,7 @@ export class Duel {
         this.applyDamage(def, 5);
         att.stats.kicks++;
         this.emit('guardbreak', { who: def.id, vs: att.id, dmg: 5 });
-        att.state = 'recovery'; att.stateT = 0; att.stateDur = a.blocked;
+        att.state = 'recovery'; att.stateT = 0; att.stateDur = a.blocked;att.reboundUntil=this.clock+a.blocked;
         return;
       }
       /* ---- THE STYLE GATE ----
@@ -597,7 +598,7 @@ export class Duel {
         this.emit('disarmed', { who: def.id, vs: att.id });
       }
       /* the attacker eats the ability's own Blocked recovery */
-      att.state = 'recovery'; att.stateT = 0; att.stateDur = a.blocked;
+      att.state = 'recovery'; att.stateT = 0; att.stateDur = a.blocked;att.reboundUntil=this.clock+a.blocked;
       att.guardLock=Math.max(att.guardLock,.08);
       return;
       }
@@ -608,7 +609,7 @@ export class Duel {
       att.stats.kicks++;
       this.emit('kick', { who: def.id, vs: att.id, dmg: 5 });
       // An unguarded kick does not interrupt a committed attack.
-      att.state = 'recovery'; att.stateT = 0; att.stateDur = a.blocked;
+      att.state = 'recovery'; att.stateT = 0; att.stateDur = a.blocked;att.reboundUntil=this.clock+a.blocked;
       return;
     }
 
@@ -619,7 +620,7 @@ export class Duel {
     /* THWACK: their number, and it replaces the recovery on a connect */
     att.state = 'thwack';
     att.stateT = 0;
-    att.stateDur = a.thwack ?? a.recovery;
+    att.stateDur = a.thwack ?? a.recovery;att.reboundUntil=this.clock+att.stateDur;
     if (def.alive && def.stagger) def.stagger(0.3, this.clock);
   }
 

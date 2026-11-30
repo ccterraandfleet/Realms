@@ -5,3 +5,5 @@
 #buildStamp{font-size:8px;color:#aebcb5;letter-spacing:.8px}.qualityLabel{margin:10px 0 4px}.qualityLabel select{padding:7px;margin-top:4px}.welcome{max-height:94vh;overflow-y:auto}@media(max-width:800px){#buildStamp{display:none}}
 
 #panel :focus-visible{outline:2px solid #f4cc80;outline-offset:2px} @media(max-width:900px){#panel #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;overflow:visible;white-space:normal}#panel #tabs button{min-width:0;padding:4px 2px;font-size:12px;line-height:1.2}}
+
+#welcome{overflow-y:auto}#welcome .welcome{max-height:calc(100dvh - 2rem);overflow-y:auto;box-sizing:border-box}#enter:disabled{opacity:.58} @media(max-width:600px){#welcome .welcome{max-width:calc(100vw - 20px);padding:18px}#welcome h1{font-size:29px}#welcome .welcomeAside{display:none}}

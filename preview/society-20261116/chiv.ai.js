@@ -1,4 +1,4 @@
-import { zoneOf } from './chiv.styles.js?v=world-20261129-border1';
+import { zoneOf } from './chiv.styles.js?v=world-20261130-crossroads2';
 /* ===========================================================================
  * A CHIVALRY OPPONENT FOR THE DATA-DRIVEN CORE
  * ===========================================================================

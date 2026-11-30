@@ -1,14 +1,14 @@
-import{dressMarches,marchesLight}from './marches-art.js?v=world-20261129-border1';
-import{cropStage}from'./grain-plots.js?v=world-20261129-border1';
-import{patchForStalk}from'./grain-plots.js?v=world-20261129-border1';
-import {groundHeight,visibleTrees} from './map-geography.js?v=world-20261129-border1';
-import {partitionInstances} from './scenery-batching.js?v=world-20261129-border1';
-import {cottageDimensions} from './structures.js?v=world-20261129-border1';
+import{dressMarches,marchesLight}from './marches-art.js?v=world-20261130-crossroads2';
+import{cropStage}from'./grain-plots.js?v=world-20261130-crossroads2';
+import{patchForStalk}from'./grain-plots.js?v=world-20261130-crossroads2';
+import {groundHeight,visibleTrees} from './map-geography.js?v=world-20261130-crossroads2';
+import {partitionInstances} from './scenery-batching.js?v=world-20261130-crossroads2';
+import {cottageDimensions} from './structures.js?v=world-20261130-crossroads2';
 import * as THREE from 'three';
-import {RGBELoader} from './lib/loaders/RGBELoader.js?v=world-20261129-border1';
-import {GLTFLoader} from './lib/loaders/GLTFLoader.js?v=world-20261129-border1';
-import {mergeGeometries} from './lib/utils/BufferGeometryUtils.js?v=world-20261129-border1';
-import {hash} from './society.js?v=world-20261129-border1';
+import {RGBELoader} from './lib/loaders/RGBELoader.js?v=world-20261130-crossroads2';
+import {GLTFLoader} from './lib/loaders/GLTFLoader.js?v=world-20261130-crossroads2';
+import {mergeGeometries} from './lib/utils/BufferGeometryUtils.js?v=world-20261130-crossroads2';
+import {hash} from './society.js?v=world-20261130-crossroads2';
 const V=THREE.Vector3,M=THREE.Matrix4,Q=THREE.Quaternion;
 const height=groundHeight;
 export class EnvironmentArt{
