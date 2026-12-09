@@ -1,5 +1,5 @@
 import * as THREE from './lib/three.module.js';
-import { buildAnt } from './ant.js';
+import { buildAntAsset, spawnAnt, lumpy } from './ant.js';
 
 const QP = new URLSearchParams(location.search);
 const NO_SHADOW = QP.get('shadow') === '0';
@@ -47,14 +47,14 @@ const key = new THREE.DirectionalLight(0xffcf96, 3.05);
 key.position.set(-9, 7.5, -13);
 key.castShadow = true;
 key.shadow.mapSize.set(TIERS[quality].shadow, TIERS[quality].shadow);
-key.shadow.camera.left = -7; key.shadow.camera.right = 7;
-key.shadow.camera.top = 7; key.shadow.camera.bottom = -7;
-key.shadow.camera.near = 1; key.shadow.camera.far = 45;
+key.shadow.camera.left = -16; key.shadow.camera.right = 16;
+key.shadow.camera.top = 16; key.shadow.camera.bottom = -16;
+key.shadow.camera.near = 1; key.shadow.camera.far = 70;
 key.shadow.bias = -0.0006;
 key.shadow.radius = 3;
 scene.add(key, key.target);
 
-const fill = new THREE.DirectionalLight(0xa8c2d8, 0.85);
+const fill = new THREE.DirectionalLight(0xa8c2d8, 0.50);
 scene.add(fill, fill.target);
 
 const hemi = new THREE.HemisphereLight(0xc2d8e4, 0x5a4330, 0.30);
@@ -217,14 +217,14 @@ scene.add(dropG);
 
 /* ------------------------------------------------------------------ chitin */
 const chitin = new THREE.MeshPhysicalMaterial({
-  color: 0x3a251d, roughness: 0.36, metalness: 0.0,
-  clearcoat: 1.0, clearcoatRoughness: 0.16,
-  sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x8a5a34),
-  envMapIntensity: 0.85,
+  color: 0x2c1a12, roughness: 0.42, metalness: 0.0,
+  clearcoat: 0.85, clearcoatRoughness: 0.22,
+  sheen: 0.15, sheenRoughness: 0.65, sheenColor: new THREE.Color(0x5a3420),
+  envMapIntensity: 0.18, vertexColors: false,
 });
 chitin.onBeforeCompile = (sh) => {
   sh.uniforms.uRim = { value: new THREE.Color(0xffb271) };
-  sh.uniforms.uRimStrength = { value: 1.45 };
+  sh.uniforms.uRimStrength = { value: 0.42 };
   sh.uniforms.uRimPower = { value: 2.1 };
   sh.fragmentShader = sh.fragmentShader
     .replace('void main() {', 'uniform vec3 uRim;\nuniform float uRimStrength;\nuniform float uRimPower;\nvoid main() {')
@@ -239,22 +239,52 @@ chitin.onBeforeCompile = (sh) => {
 const eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x0a0705, roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1.8 });
 
 /* --------------------------------------------------------------------- ants */
+const asset = buildAntAsset();
 const ants = [];
-const hero = buildAnt({ material: chitin, eyeMaterial: eyeMat });
-hero.root.position.set(0, 0, 0);
-hero.root.rotation.y = 1.34;
-scene.add(hero.root);
-ants.push({ a: hero, speed: 1.35, heading: 1.34, wander: 0, home: new THREE.Vector3() });
-
-/* a couple of colony-mates further out, deliberately out of focus */
-for (let i = 0; i < 3; i++) {
-  const a = buildAnt({ material: chitin, eyeMaterial: eyeMat });
-  a.root.position.set(4.2 + i * 2.4, 0, -2.6 - i * 2.2);
-  a.root.rotation.y = -0.5 - i * 0.3;
-  a.root.scale.setScalar(0.92 + Math.random() * 0.12);
-  scene.add(a.root);
-  ants.push({ a, speed: 1.1 + Math.random() * 0.6, heading: -0.5 - i * 0.3, wander: Math.random() * 6.28, home: new THREE.Vector3(4.2 + i * 2.4, 0, -2.6 - i * 2.2) });
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const TRAIL = new THREE.CatmullRomCurve3([
+  V3(-74, 0, 27), V3(-48, 0, 15), V3(-24, 0, 6), V3(0, 0, 0),
+  V3(25, 0, -6.5), V3(52, 0, -16), V3(80, 0, -28), V3(108, 0, -44),
+]);
+const TRAIL_LEN = TRAIL.getLength();
+const NT = 500, trailPts = [], trailTan = [];
+for (let i = 0; i <= NT; i++) {
+  trailPts.push(TRAIL.getPointAt(i / NT));
+  trailTan.push(TRAIL.getTangentAt(i / NT));
 }
+function sampleTrail(s) {
+  const u = (((s % TRAIL_LEN) + TRAIL_LEN) % TRAIL_LEN) / TRAIL_LEN;
+  const i = Math.min(NT - 1, Math.floor(u * NT));
+  const f = u * NT - i;
+  return {
+    p: trailPts[i].clone().lerp(trailPts[i + 1], f),
+    t: trailTan[i].clone().lerp(trailTan[i + 1], f).normalize(),
+  };
+}
+
+const N_ANTS = 45;
+for (let i = 0; i < N_ANTS; i++) {
+  const a = spawnAnt(asset, chitin);
+  scene.add(a.root);
+  ants.push({
+    a,
+    s: (i / N_ANTS) * TRAIL_LEN + (Math.random() - 0.5) * 1.0,
+    lane: (Math.random() - 0.5) * 0.55,
+    dir: i % 2 === 0 ? 1 : -1,
+    speed: 1.10 + Math.random() * 0.45,
+    wob: Math.random() * 6.28,
+    carry: 0,
+  });
+}
+
+/* food crumbs: one instanced mesh for every ant that is carrying */
+const crumbGeo = lumpy(new THREE.IcosahedronGeometry(0.20, 1), 0.22, 5);
+const crumbMat = new THREE.MeshStandardMaterial({ color: 0xc9b077, roughness: 0.85, metalness: 0 });
+const crumbs = new THREE.InstancedMesh(crumbGeo, crumbMat, N_ANTS);
+crumbs.castShadow = true;
+crumbs.frustumCulled = false;
+scene.add(crumbs);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _sc = new THREE.Vector3(), _pp = new THREE.Vector3();
 
 /* -------------------------------------------------------------------- post fx */
 const quadGeo = new THREE.PlaneGeometry(2, 2);
@@ -283,7 +313,7 @@ const dofMat = new THREE.ShaderMaterial({
   uniforms: {
     tDiffuse: { value: null }, tDepth: { value: null },
     near: { value: camera.near }, far: { value: camera.far },
-    focus: { value: 12 }, strength: { value: 13 }, maxBlur: { value: TIERS[quality].maxBlur },
+    focus: { value: 12 }, strength: { value: 6.5 }, maxBlur: { value: TIERS[quality].maxBlur },
     samples: { value: TIERS[quality].samples },
     res: { value: new THREE.Vector2(1, 1) },
   },
@@ -395,7 +425,7 @@ const finalMat = new THREE.ShaderMaterial({
     col *= mix(0.42, 1.0, vig);
 
     col = aces(col * exposure);
-    col = mix(col, smoothstep(0.0, 1.0, col), 0.26);
+    col = mix(col, smoothstep(0.0, 1.0, col), 0.34);
 
     /* film grain, strongest in the shadows like real sensor noise */
     float lum = dot(col, vec3(0.299, 0.587, 0.114));
@@ -421,7 +451,11 @@ function resize() {
   renderer.setPixelRatio(pr);
   renderer.setSize(w, h, false);
   const W = Math.floor(w * pr), H = Math.floor(h * pr);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.aspect = w / h;
+  /* portrait screens have a very narrow horizontal field; widen the vertical
+     so a column running away from the lens still fits in frame */
+  camera.fov = camera.aspect < 1 ? 46 : 30;
+  camera.updateProjectionMatrix();
 
   if (rtScene) rtScene.dispose();
   rtScene = new THREE.WebGLRenderTarget(W, H, {
@@ -465,7 +499,7 @@ const camPos = new THREE.Vector3();
 let camOrbit = 0.55;
 
 /* --------------------------------------------------------------------- loop */
-let last = performance.now(), t = 0, ready = false;
+let last = performance.now(), t = 0, tGlobal = 0, ready = false;
 let fpsAcc = 0, fpsN = 0, fpsTick = 0, fpsFrames = 0, qualityLocked = !!QP.get('q');
 
 const silCam = new THREE.OrthographicCamera(-2.7, 2.7, 1.7, -1.7, 0.1, 60);
@@ -473,7 +507,7 @@ const silMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 function setupSilhouette() {
   scene.background = new THREE.Color(0x000000);
   scene.environment = null;
-  const keep = hero.root;
+  const keep = ants[0].a.root;
   for (const c of [...scene.children]) if (c !== keep) scene.remove(c);
   keep.traverse(o => { if (o.isMesh) o.material = silMat; });
   keep.position.set(0, 0, 0);
@@ -483,72 +517,85 @@ function setupSilhouette() {
 
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const frozen = window.__us && window.__us.freeze;
+  const dt = frozen ? 0 : Math.min(0.05, (now - last) / 1000);
   last = now;
-  t += dt;
+  t += dt; tGlobal += dt;
 
-  /* hero walks a slow arc across the soil */
+  /* the column flows along the trail; ants jostle for lane space */
   for (const e of ants) {
-    e.wander += dt * 0.35;
-    const dx = e.home.x - e.a.root.position.x, dz = e.home.z - e.a.root.position.z;
-    const distHome = Math.hypot(dx, dz);
-    if (distHome > 5.2) {
-      /* turn back toward home: ants wander, they don't march off a cliff */
-      const want = Math.atan2(dx, dz);
-      let diff = ((want - e.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      e.heading += diff * Math.min(1, dt * 1.6);
-    } else {
-      e.heading += Math.sin(e.wander) * 0.30 * dt;
-    }
-    e.a.root.rotation.y = e.heading;
-    const sp = e.speed;
-    e.a.root.position.x += Math.sin(e.heading) * sp * dt;
-    e.a.root.position.z += Math.cos(e.heading) * sp * dt;
-    e.a.update(dt, sp, t + e.wander);
+    e.s += e.dir * e.speed * dt;
+    e.wob += dt * 1.3;
   }
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < ants.length; i++) {
+      for (let j = i + 1; j < ants.length; j++) {
+        const A = ants[i], B = ants[j];
+        if (Math.abs(A.s - B.s) > 0.9) continue;
+        const dl = A.lane - B.lane;
+        const want = 0.42;
+        if (Math.abs(dl) < want) {
+          const push = (want - Math.abs(dl)) * (dl >= 0 ? 1 : -1) * 0.5;
+          A.lane = Math.max(-0.95, Math.min(0.95, A.lane + push * 0.5));
+          B.lane = Math.max(-0.95, Math.min(0.95, B.lane - push * 0.5));
+        }
+      }
+    }
+  }
+  for (let i = 0; i < ants.length; i++) {
+    const e = ants[i];
+    const { p, t } = sampleTrail(e.s);
+    const nx = -t.z, nz = t.x;
+    const lane = e.lane + Math.sin(e.wob) * 0.06;
+    e.a.root.position.set(p.x + nx * lane, 0, p.z + nz * lane);
+    e.a.root.rotation.y = Math.atan2(t.x * e.dir, t.z * e.dir);
+    e.a.update(dt, e.speed, tGlobal + e.wob);
+    e.carry = e.dir > 0 ? 1 : 0;
+    if (e.carry) {
+      _pp.set(e.a.root.position.x, 0.62, e.a.root.position.z);
+      _q.setFromEuler(new THREE.Euler(0, e.a.root.rotation.y, 0));
+      _pp.x += Math.sin(e.a.root.rotation.y) * 1.85;
+      _pp.z += Math.cos(e.a.root.rotation.y) * 1.85;
+      _sc.setScalar(0.75 + (i % 3) * 0.16);
+      _m.compose(_pp, _q, _sc);
+    } else {
+      _m.makeScale(0, 0, 0);
+    }
+    crumbs.setMatrixAt(i, _m);
+  }
+  crumbs.instanceMatrix.needsUpdate = true;
 
-  /* camera holds a low ground-level macro position, drifting like a real handheld lens */
-  const hp = hero.root.position;
-  camTarget.lerp(new THREE.Vector3(hp.x, 0.60, hp.z), 1 - Math.pow(0.0015, dt));
-  camOrbit += Math.sin(t * 0.11) * 0.0016;
-  /* hold the subject's size constant across aspect ratios: portrait screens
-     have a much narrower horizontal field, so the lens pulls back. */
-  const vHalf = camera.fov * Math.PI / 360;
-  const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
-  const designHalf = Math.atan(Math.tan(vHalf) * 1.6);
-  const dist = Math.min(24, Math.max(10.6, 10.6 * Math.tan(designHalf) / Math.tan(hHalf)));
+  /* the lens stands beside the trail and looks ALONG the column, so the ants
+     recede into the blur instead of lining up shoulder to shoulder */
+  camOrbit += Math.sin(t * 0.09) * 0.0010;
+  const baseP = sampleTrail(TRAIL_LEN * 0.085);
+  const nx = -baseP.t.z, nz = baseP.t.x;
+  const look = sampleTrail(TRAIL_LEN * 0.24).p;
+  camTarget.lerp(new THREE.Vector3(look.x, 0.55, look.z), 1 - Math.pow(0.004, dt));
+  const side = 7.4 + Math.sin(camOrbit) * 1.6 + Math.sin(t * 0.61) * 0.05;
   camPos.set(
-    camTarget.x + Math.sin(camOrbit) * dist * 0.30 + Math.sin(t * 0.73) * 0.035,
-    1.02 + Math.sin(t * 0.41) * 0.022,
-    camTarget.z - Math.cos(camOrbit) * dist
+    baseP.p.x + nx * side,
+    1.55 + Math.sin(t * 0.43) * 0.03,
+    baseP.p.z + nz * side
   );
   camera.position.copy(camPos);
-  camera.lookAt(camTarget.x + Math.sin(t * 0.37) * 0.025, camTarget.y + 0.02 + Math.sin(t * 0.53) * 0.015, camTarget.z);
+  camera.lookAt(camTarget.x + Math.sin(t * 0.33) * 0.05, camTarget.y + Math.sin(t * 0.47) * 0.02, camTarget.z);
 
-  bok.position.x = camTarget.x * 0.7;
-  bok.scale.setScalar(Math.max(1, dist / 10.6));
-  bok.position.z = (dist - 10.6) * 1.4;
-  key.position.set(camTarget.x - 7, 5.2, camTarget.z - 12);
-  key.target.position.copy(camTarget);
-  key.target.updateMatrixWorld();
-
-  /* fill sits on the camera's side so the surface we can see is modelled,
-     otherwise a backlit ant is just a black cut-out */
-  fill.position.set(
-    camTarget.x + (camera.position.x - camTarget.x) * 0.65,
-    camTarget.y + 2.1,
-    camTarget.z + (camera.position.z - camTarget.z) * 0.65
-  );
-  fill.target.position.copy(camTarget);
-  fill.target.updateMatrixWorld();
-
-  const focusDist = camera.position.distanceTo(camTarget);
+  /* focus on the nearest ant actually in front of the lens, so the foreground
+     rank is sharp and the rest of the trail falls away behind it */
+  const dists = [];
+  for (const e of ants) {
+    const v = e.a.root.position.clone(); v.y += 0.6; v.project(camera);
+    if (Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15 && v.z < 1) dists.push(camera.position.distanceTo(e.a.root.position));
+  }
+  dists.sort((p, q) => p - q);
+  const focusDist = dists.length ? dists[Math.floor(dists.length * 0.35)] : 12;
   dofMat.uniforms.focus.value = focusDist;
   finalMat.uniforms.focus.value = focusDist;
   finalMat.uniforms.time.value = t;
 
   if (SILHOUETTE) {
-    hero.root.position.set(0, 0, 0);
+    ants[0].a.root.position.set(0, 0, 0);
     camTarget.set(0, 0.60, 0);
     camera.position.set(1.9, 1.05, -10.6);
     camera.lookAt(0, 0.62, 0);
@@ -632,7 +679,7 @@ resize();
 if (SILHOUETTE) setupSilhouette();
 window.__us = {
   get depth(){ return [rtDepth.texture.image?.width, rtDepth.texture.image?.height]; },
-  camera, scene, renderer, dofMat, finalMat, hero,
+  camera, scene, renderer, dofMat, finalMat, ants,
   get rtDepth(){ return rtDepth; }, get rtScene(){ return rtScene; },
   debug: new URLSearchParams(location.search).get('debug') || '',
 };

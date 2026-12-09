@@ -1,260 +1,252 @@
 import * as THREE from './lib/three.module.js';
+import { mergeGeometries } from './lib/BufferGeometryUtils.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
-const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const BODY_Y = 0.62;
 
-/* Organic irregularity: no insect is a perfect ellipsoid. */
-function lumpy(geo, amt = 0.055, seed = 1) {
+const LEG = {
+  femur: 0.80, tibia: 0.78, tarsus: 0.40,
+  hips: [[0.255, -0.015, 0.74], [0.295, -0.035, 0.36], [0.255, -0.055, -0.02]],
+  feet: [[0.78, -0.62, 1.28], [0.98, -0.62, 0.34], [0.86, -0.62, -0.62]],
+};
+
+export function lumpy(geo, amt = 0.055, seed = 1) {
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const n =
-      Math.sin(x * 9.1 + seed) * Math.cos(y * 8.3 - seed * 1.7) * Math.sin(z * 10.7 + seed * 2.3) * 0.6 +
-      Math.sin(x * 21.0 - seed) * Math.cos(z * 19.0 + seed) * 0.4;
+    const n = Math.sin(x * 9.1 + seed) * Math.cos(y * 8.3 - seed * 1.7) * Math.sin(z * 10.7 + seed * 2.3) * 0.6 +
+              Math.sin(x * 21.0 - seed) * Math.cos(z * 19.0 + seed) * 0.4;
     const s = 1 + n * amt;
     p.setXYZ(i, x * s, y * s, z * s);
   }
   geo.computeVertexNormals();
   return geo;
 }
-
-function seg(len, r0, r1, mat) {
-  const g = new THREE.CylinderGeometry(r1, r0, len, 7, 1, false);
-  g.translate(0, len / 2, 0);
-  const m = new THREE.Mesh(g, mat);
-  m.castShadow = true;
-  return m;
+function cyl(r0, r1, h, seg = 8) {
+  const g = new THREE.CylinderGeometry(r1, r0, h, seg, 1, false);
+  g.translate(0, h / 2, 0);
+  return g;
+}
+function ellipsoid(r, sx, sy, sz, detail = 20, amt = 0.05, seed = 1) {
+  const g = lumpy(new THREE.SphereGeometry(r, detail, Math.round(detail * 0.72)), amt, seed);
+  g.scale(sx / r, sy / r, sz / r);
+  return g;
 }
 
-function placeBetween(mesh, a, b) {
-  v1.subVectors(b, a);
-  const len = v1.length();
-  mesh.position.copy(a);
-  mesh.quaternion.setFromUnitVectors(UP, v2.copy(v1).normalize());
-  mesh.scale.set(1, Math.max(0.0001, len) / mesh.userData.baseLen, 1);
-  return mesh;
+/* two-bone IK for the rest pose: knee sits up and outward, like a real ant */
+function restIK(hip, foot, L1, L2, side) {
+  const dRaw = hip.distanceTo(foot);
+  const d = Math.min(dRaw, (L1 + L2) * 0.995);
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const dir = foot.clone().sub(hip).normalize();
+  const out = V(side * 0.45, 1.0, 0).normalize();
+  const perp = out.clone().addScaledVector(dir, -out.dot(dir));
+  if (perp.lengthSq() < 1e-6) perp.copy(UP);
+  perp.normalize();
+  return hip.clone().addScaledVector(dir, a).addScaledVector(perp, h);
 }
 
-function strut(a, b, r0, r1, mat) {
-  const dir = new THREE.Vector3().subVectors(b, a);
-  const len = dir.length();
-  const g = new THREE.CylinderGeometry(r1, r0, len, 8, 1, false);
-  g.translate(0, len / 2, 0);
-  const m = new THREE.Mesh(g, mat);
-  m.position.copy(a);
-  m.quaternion.setFromUnitVectors(UP, dir.clone().normalize());
-  m.castShadow = true;
-  return m;
-}
-
-export function buildAnt(opts = {}) {
-  const mat = opts.material;
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  body.position.y = 0.62;
-  root.add(body);
-
-  const parts = [];
-
-  /* ---- mesosoma: elongated, arched thorax ---- */
-  const meso = new THREE.Mesh(lumpy(new THREE.SphereGeometry(1, 22, 16), 0.05, 3), mat);
-  meso.scale.set(0.30, 0.285, 0.62);
-  meso.position.set(0, 0.01, 0.35);
-  meso.castShadow = true;
-  body.add(meso); parts.push(meso);
-
-  /* ---- head: wedge, flattened, wider at the back ---- */
-  const headG = new THREE.Group();
-  headG.position.set(0, 0.03, 1.46);
-  body.add(headG);
-  const head = new THREE.Mesh(lumpy(new THREE.SphereGeometry(1, 22, 16), 0.045, 7), mat);
-  head.scale.set(0.325, 0.285, 0.375);
-  head.castShadow = true;
-  headG.add(head); parts.push(head);
-
-  /* cervix: without this the head floats off the thorax */
-  const neck = strut(new THREE.Vector3(0, 0.025, 0.88), new THREE.Vector3(0, 0.03, 1.16), 0.125, 0.105, mat);
-  body.add(neck); parts.push(neck);
-
-  /* mandibles */
-  const mand = [];
-  for (const side of [-1, 1]) {
-    const g = new THREE.Group();
-    g.position.set(side * 0.135, -0.10, 0.28);
-    headG.add(g);
-    const m = seg(0.26, 0.045, 0.012, mat);
-    m.userData.baseLen = 0.26;
-    m.rotation.z = -side * 0.55;
-    m.rotation.x = 0.85;
-    g.add(m);
-    mand.push({ g, side });
-    parts.push(m);
-  }
-
-  /* compound eyes */
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), opts.eyeMaterial || mat);
-    eye.scale.set(0.85, 1.05, 0.9);
-    eye.position.set(side * 0.255, 0.075, 0.06);
-    headG.add(eye);
-  }
-
-  /* elbowed antennae: scape -> funiculus */
-  const antennae = [];
-  for (const side of [-1, 1]) {
-    const base = new THREE.Group();
-    base.position.set(side * 0.155, 0.165, 0.235);
-    headG.add(base);
-    const scape = seg(0.52, 0.036, 0.030, mat);
-    scape.userData.baseLen = 0.52;
-    base.add(scape);
-    const elbow = new THREE.Group();
-    elbow.position.set(0, 0.52, 0);
-    base.add(elbow);
-    const funic = seg(0.60, 0.030, 0.014, mat);
-    funic.userData.baseLen = 0.60;
-    elbow.add(funic);
-    /* funiculus is segmented in life: beads */
-    for (let i = 1; i <= 7; i++) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.030 - i * 0.0016, 8, 6), mat);
-      b.position.set(0, 0.60 * (i / 8), 0);
-      elbow.add(b);
-    }
-    base.rotation.set(-0.85, 0, side * 0.42);
-    elbow.rotation.set(1.55, 0, side * 0.12);
-    antennae.push({ base, elbow, side, seed: Math.random() * 6.28 });
-    parts.push(scape, funic);
-  }
-
-  /* ---- petiole: a narrow waist that actually joins thorax to gaster ---- */
-  const waist = strut(new THREE.Vector3(0, 0.005, -0.24), new THREE.Vector3(0, -0.01, -0.74), 0.082, 0.070, mat);
-  body.add(waist); parts.push(waist);
-  const pet = new THREE.Mesh(lumpy(new THREE.SphereGeometry(0.105, 14, 10), 0.07, 11), mat);
-  pet.scale.set(0.70, 1.15, 0.62);
-  pet.position.set(0, 0.005, -0.47);
-  pet.castShadow = true;
-  body.add(pet); parts.push(pet);
-
-  /* ---- gaster: abdomen, segmented ---- */
-  const gasterG = new THREE.Group();
-  gasterG.position.set(0, -0.01, -0.78);
-  body.add(gasterG);
-  const gas = new THREE.Mesh(lumpy(new THREE.SphereGeometry(1, 26, 18), 0.04, 17), mat);
-  gas.scale.set(0.40, 0.345, 0.68);
-  gas.position.set(0, 0, -0.60);
-  gas.castShadow = true;
-  gasterG.add(gas); parts.push(gas);
-  /* segment ridges */
-  for (let i = 1; i <= 4; i++) {
-    const t = i / 5.2;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.40 * Math.sqrt(1 - (t - 0.5) * (t - 0.5) * 2.4), 0.012, 6, 22), mat);
-    ring.position.set(0, 0, -0.60 - t * 0.66);
-    ring.rotation.y = Math.PI / 2;
-    ring.scale.set(0.86, 1, 1);
-    gasterG.add(ring);
-  }
-  gasterG.rotation.x = -0.12;
-
-  /* ---- legs: 3 pairs, alternating tripod ---- */
-  const LEG = {
-    femur: 0.80, tibia: 0.78, tarsus: 0.40,
-    hips: [
-      [0.255, -0.015, 0.74], [0.295, -0.035, 0.36], [0.255, -0.055, -0.02],
-    ],
-    feet: [
-      [0.78, -0.62, 1.28], [0.98, -0.62, 0.34], [0.86, -0.62, -0.62],
-    ],
+export function buildAntAsset() {
+  const defs = [];
+  const add = (name, parent, pos, quat) => {
+    defs.push({ name, parent, pos: pos.clone(), quat: (quat || new THREE.Quaternion()).clone() });
+    return defs.length - 1;
   };
+
+  const rootI = add('root', -1, V(0, 0, 0));
+  const bodyI = add('body', rootI, V(0, BODY_Y, 0));
+  const headI = add('head', bodyI, V(0, 0.03, 1.46));
+  const gastI = add('gaster', bodyI, V(0, -0.01, -0.78));
+
   const legs = [];
   for (let pair = 0; pair < 3; pair++) {
     for (const side of [-1, 1]) {
-      const idx = pair * 2 + (side > 0 ? 1 : 0);
-      const hip = new THREE.Vector3(LEG.hips[pair][0] * side, LEG.hips[pair][1], LEG.hips[pair][2]);
-      const rest = new THREE.Vector3(LEG.feet[pair][0] * side, LEG.feet[pair][1], LEG.feet[pair][2]);
-      const coxa = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), mat);
-      coxa.position.copy(hip);
-      coxa.castShadow = true;
-      body.add(coxa);
-      const f = seg(LEG.femur, 0.052, 0.040, mat); f.userData.baseLen = LEG.femur;
-      const t = seg(LEG.tibia, 0.040, 0.028, mat); t.userData.baseLen = LEG.tibia;
-      const r = seg(LEG.tarsus, 0.028, 0.014, mat); r.userData.baseLen = LEG.tarsus;
-      body.add(f); body.add(t); body.add(r);
-      parts.push(f, t, r);
-      /* alternating tripod: FL, MR, HL together */
+      const hip = V(LEG.hips[pair][0] * side, LEG.hips[pair][1], LEG.hips[pair][2]);
+      const foot = V(LEG.feet[pair][0] * side, LEG.feet[pair][1], LEG.feet[pair][2]);
+      const knee = restIK(hip, foot, LEG.femur, LEG.tibia, side);
+      const tipDir = V(side * 0.10, 0.01, 0.30).normalize();
+      const ankle = foot.clone();
+      const tip = ankle.clone().addScaledVector(tipDir, LEG.tarsus);
+      const femI = add(`femur${pair}${side}`, bodyI, hip,
+        new THREE.Quaternion().setFromUnitVectors(UP, knee.clone().sub(hip).normalize()));
+      const tibI = add(`tibia${pair}${side}`, femI, V(0, LEG.femur, 0),
+        new THREE.Quaternion().setFromUnitVectors(UP, ankle.clone().sub(knee).normalize()));
+      const tarI = add(`tarsus${pair}${side}`, tibI, V(0, LEG.tibia, 0),
+        new THREE.Quaternion().setFromUnitVectors(UP, tip.clone().sub(ankle).normalize()));
+      /* alternating tripod: front-left, mid-right, hind-left step together */
       const tripodA = (pair === 0 && side < 0) || (pair === 1 && side > 0) || (pair === 2 && side < 0);
-      legs.push({ hip, rest, femur: f, tibia: t, tarsus: r, L1: LEG.femur, L2: LEG.tibia, L3: LEG.tarsus, phase: tripodA ? 0 : 0.5, side, pair });
+      legs.push({ pair, side, femI, tibI, tarI, hip, foot, phase: tripodA ? 0 : 0.5 });
     }
   }
 
-  const CYCLE = 0.62, DUTY = 0.62;
-  let phase = 0;
-
-  function solveLeg(leg, foot) {
-    const H = leg.hip, F = foot;
-    const dRaw = H.distanceTo(F);
-    const d = Math.min(dRaw, (leg.L1 + leg.L2) * 0.995);
-    const a = (leg.L1 * leg.L1 - leg.L2 * leg.L2 + d * d) / (2 * d);
-    const h = Math.sqrt(Math.max(0, leg.L1 * leg.L1 - a * a));
-    const dir = v1.subVectors(F, H).normalize();
-    /* knee points up and outward, like a real ant */
-    const out = v2.set(leg.side * 0.45, 1.0, 0).normalize();
-    const perp = v3.copy(out).addScaledVector(dir, -out.dot(dir));
-    if (perp.lengthSq() < 1e-6) perp.copy(UP);
-    perp.normalize();
-    const knee = new THREE.Vector3().copy(H).addScaledVector(dir, a).addScaledVector(perp, h);
-    placeBetween(leg.femur, H, knee);
-    placeBetween(leg.tibia, knee, F);
-    /* tarsus lies forward along the ground from the ankle */
-    const tip = new THREE.Vector3(F.x + leg.side * 0.10, F.y + 0.01, F.z + 0.30);
-    placeBetween(leg.tarsus, F, tip);
+  const antennae = [];
+  for (const side of [-1, 1]) {
+    const base = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.85, 0, side * 0.42));
+    const scI = add(`scape${side}`, headI, V(side * 0.155, 0.165, 0.235), base);
+    const elb = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.55, 0, side * 0.12));
+    const fuI = add(`funic${side}`, scI, V(0, 0.52, 0), elb);
+    antennae.push({ side, scI, fuI });
   }
 
-  const tmpFoot = new THREE.Vector3();
+  /* ---- build a throwaway hierarchy so each part can be baked into bind space ---- */
+  const boneObjs = defs.map(() => new THREE.Bone());
+  defs.forEach((d, i) => {
+    boneObjs[i].position.copy(d.pos);
+    boneObjs[i].quaternion.copy(d.quat);
+    boneObjs[i].name = d.name;
+    if (d.parent >= 0) boneObjs[d.parent].add(boneObjs[i]);
+  });
+  const holder = new THREE.Object3D();
+  holder.add(boneObjs[0]);
+  holder.updateMatrixWorld(true);
+
+  const parts = [];
+  const put = (geo, boneI, color) => {
+    geo.applyMatrix4(boneObjs[boneI].matrixWorld);
+    const n = geo.attributes.position.count;
+    const col = new Float32Array(n * 3);
+    const c = new THREE.Color(color);
+    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { si[i * 4] = boneI; sw[i * 4] = 1; }
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+    geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    if (geo.index) parts.push(geo); else parts.push(geo.toNonIndexed());
+  };
+
+  const DARK = 0x8a6a52, MID = 0x9a7a60, LEGC = 0x7a5a46;
+  /* thorax and the segments that join it */
+  put(ellipsoid(1, 0.30, 0.285, 0.62, 22, 0.05, 3).translate(0, 0.01, 0.35), bodyI, MID);
+  put(cyl(0.125, 0.105, 0.28, 8).rotateX(0).translate(0, 0.025, 0.88).rotateY(0), bodyI, DARK);
+  put(cyl(0.082, 0.070, 0.50, 8), bodyI, DARK);
+  put(lumpy(new THREE.SphereGeometry(0.105, 14, 10), 0.07, 11).scale(0.70, 1.15, 0.62).translate(0, 0.005, -0.47), bodyI, MID);
+  /* head */
+  put(ellipsoid(1, 0.325, 0.285, 0.375, 22, 0.045, 7), headI, MID);
+  for (const side of [-1, 1]) {
+    put(new THREE.SphereGeometry(0.115, 14, 12).scale(0.85, 1.05, 0.9).translate(side * 0.255, 0.075, 0.06), headI, 0x120c08);
+    put(cyl(0.045, 0.012, 0.26, 6).rotateZ(-side * 0.55).rotateX(0.85).translate(side * 0.135, -0.10, 0.28), headI, DARK);
+  }
+  /* gaster */
+  put(ellipsoid(1, 0.40, 0.345, 0.68, 26, 0.04, 17).translate(0, 0, -0.60), gastI, MID);
+  for (let i = 1; i <= 4; i++) {
+    const tt = i / 5.2;
+    const rr = 0.40 * Math.sqrt(Math.max(0.05, 1 - (tt - 0.5) * (tt - 0.5) * 2.4));
+    put(new THREE.TorusGeometry(rr, 0.012, 6, 22).rotateY(Math.PI / 2).scale(0.86, 1, 1).translate(0, 0, -0.60 - tt * 0.66), gastI, DARK);
+  }
+  /* legs */
+  for (const l of legs) {
+    put(cyl(0.052, 0.040, LEG.femur, 7), l.femI, LEGC);
+    put(cyl(0.040, 0.028, LEG.tibia, 7), l.tibI, LEGC);
+    put(cyl(0.028, 0.014, LEG.tarsus, 6), l.tarI, LEGC);
+    /* coxa bridges hip to thorax so the leg is not stuck on from outside */
+    const cg = new THREE.SphereGeometry(0.082, 10, 8);
+    cg.translate(l.hip.x, l.hip.y, l.hip.z);
+    put(cg, bodyI, DARK);
+  }
+  /* antennae */
+  for (const a of antennae) {
+    put(cyl(0.036, 0.030, 0.52, 7), a.scI, LEGC);
+    put(cyl(0.030, 0.014, 0.60, 7), a.fuI, LEGC);
+    for (let i = 1; i <= 7; i++) {
+      put(new THREE.SphereGeometry(0.030 - i * 0.0016, 8, 6).translate(0, 0.60 * (i / 8), 0), a.fuI, LEGC);
+    }
+  }
+
+  const geometry = mergeGeometries(parts, false);
+  geometry.computeVertexNormals();
+  return { geometry, defs, legs, antennae };
+}
+
+const CYCLE = 0.62, DUTY = 0.62;
+const _knee = new THREE.Vector3(), _ankle = new THREE.Vector3(), _tip = new THREE.Vector3();
+const _d1 = new THREE.Vector3(), _d2 = new THREE.Vector3(), _d3 = new THREE.Vector3();
+const _perp = new THREE.Vector3(), _out = new THREE.Vector3(), _dir = new THREE.Vector3();
+
+export function spawnAnt(asset, material) {
+  const bones = asset.defs.map(() => new THREE.Bone());
+  asset.defs.forEach((d, i) => {
+    bones[i].position.copy(d.pos);
+    bones[i].quaternion.copy(d.quat);
+    bones[i].name = d.name;
+    if (d.parent >= 0) bones[d.parent].add(bones[i]);
+  });
+  const root = new THREE.Group();
+  root.add(bones[0]);
+  root.updateMatrixWorld(true);
+  const mesh = new THREE.SkinnedMesh(asset.geometry, material);
+  mesh.castShadow = true;
+  mesh.frustumCulled = false;
+  root.add(mesh);
+  mesh.bind(new THREE.Skeleton(bones), mesh.matrixWorld);
+
+  const bodyBone = bones[asset.defs.findIndex(d => d.name === 'body')];
+  const headBone = bones[asset.defs.findIndex(d => d.name === 'head')];
+  const gastBone = bones[asset.defs.findIndex(d => d.name === 'gaster')];
+  const legs = asset.legs.map(l => ({
+    ...l,
+    fem: bones[l.femI], tib: bones[l.tibI], tar: bones[l.tarI],
+  }));
+  const ants = asset.antennae.map(a => ({ ...a, sc: bones[a.scI], fu: bones[a.fuI] }));
+
+  let phase = Math.random();
 
   function update(dt, speed, t) {
     phase = (phase + dt / CYCLE) % 1;
     const S = speed * DUTY * CYCLE;
     const LIFT = 0.135;
     const bob = Math.sin(phase * Math.PI * 4) * 0.011;
-    body.position.y = 0.62 + bob;
-    body.rotation.z = Math.sin(phase * Math.PI * 2) * 0.022;
-    body.rotation.y = Math.sin(phase * Math.PI * 2 + 1.1) * 0.014;
+    bodyBone.position.y = BODY_Y + bob;
+    bodyBone.rotation.z = Math.sin(phase * Math.PI * 2) * 0.022;
+    bodyBone.rotation.y = Math.sin(phase * Math.PI * 2 + 1.1) * 0.014;
 
     for (const leg of legs) {
       const p = (phase + leg.phase) % 1;
       let z, lift;
       if (p < DUTY) {
         const u = p / DUTY;
-        z = leg.rest.z + S * 0.5 - S * u;
+        z = leg.foot.z + S * 0.5 - S * u;
         lift = 0;
       } else {
         const u = (p - DUTY) / (1 - DUTY);
         const e = u * u * (3 - 2 * u);
-        z = leg.rest.z - S * 0.5 + S * e;
+        z = leg.foot.z - S * 0.5 + S * e;
         lift = Math.sin(Math.PI * u) * LIFT;
       }
-      tmpFoot.set(leg.rest.x, leg.rest.y - bob + lift, z);
-      solveLeg(leg, tmpFoot);
+      const fx = leg.foot.x, fy = leg.foot.y - bob + lift;
+      /* IK in body space */
+      _ankle.set(fx, fy, z);
+      const hip = leg.hip;
+      const dRaw = Math.hypot(_ankle.x - hip.x, _ankle.y - hip.y, _ankle.z - hip.z);
+      const d = Math.min(dRaw, (LEG.femur + LEG.tibia) * 0.995);
+      const a = (LEG.femur * LEG.femur - LEG.tibia * LEG.tibia + d * d) / (2 * d);
+      const h = Math.sqrt(Math.max(0, LEG.femur * LEG.femur - a * a));
+      _dir.set(_ankle.x - hip.x, _ankle.y - hip.y, _ankle.z - hip.z).normalize();
+      _out.set(leg.side * 0.45, 1.0, 0).normalize();
+      _perp.copy(_out).addScaledVector(_dir, -_out.dot(_dir));
+      if (_perp.lengthSq() < 1e-6) _perp.copy(UP);
+      _perp.normalize();
+      _knee.copy(hip).addScaledVector(_dir, a).addScaledVector(_perp, h);
+      leg.fem.quaternion.setFromUnitVectors(UP, _d1.copy(_knee).sub(hip).normalize());
+      leg.tib.quaternion.setFromUnitVectors(UP, _d2.copy(_ankle).sub(_knee).normalize());
+      _tip.set(fx + leg.side * 0.10, fy + 0.01, z + 0.30);
+      leg.tar.quaternion.setFromUnitVectors(UP, _d3.copy(_tip).sub(_ankle).normalize());
     }
 
-    /* antennae probe constantly: this is most of what makes an ant look alive */
-    for (const a of antennae) {
-      a.base.rotation.x = -0.85 + Math.sin(t * 1.7 + a.seed) * 0.20 + Math.sin(t * 4.3 + a.seed * 2) * 0.06;
-      a.base.rotation.y = Math.sin(t * 1.13 + a.seed * 3) * 0.26;
-      a.elbow.rotation.x = 1.55 + Math.sin(t * 2.4 + a.seed * 1.7) * 0.30;
-      a.elbow.rotation.z = a.side * 0.12 + Math.sin(t * 3.1 + a.seed) * 0.18;
+    for (const a of ants) {
+      a.sc.quaternion.setFromEuler(new THREE.Euler(
+        -0.85 + Math.sin(t * 1.7 + a.side) * 0.20 + Math.sin(t * 4.3 + a.side * 2) * 0.06,
+        Math.sin(t * 1.13 + a.side * 3) * 0.26, a.side * 0.42));
+      a.fu.quaternion.setFromEuler(new THREE.Euler(
+        1.55 + Math.sin(t * 2.4 + a.side * 1.7) * 0.30,
+        0, a.side * 0.12 + Math.sin(t * 3.1 + a.side) * 0.18));
     }
-    /* mandibles work slowly, with an occasional twitch */
-    const tw = Math.max(0, Math.sin(t * 0.7)) * 0.22 + Math.max(0, Math.sin(t * 5.3)) * 0.06;
-    for (const m of mand) {
-      m.g.rotation.y = -m.side * tw;
-      m.g.rotation.z = -m.side * 0.30;
-    }
-    /* gaster lags the body: real abdomens have inertia */
-    gasterG.rotation.x = -0.12 + Math.sin(phase * Math.PI * 2 - 0.9) * 0.05;
-    gasterG.rotation.z = Math.sin(phase * Math.PI * 2 - 1.4) * 0.04;
-    headG.rotation.x = Math.sin(phase * Math.PI * 4 + 0.6) * 0.022;
+    gastBone.rotation.x = -0.12 + Math.sin(phase * Math.PI * 2 - 0.9) * 0.05;
+    gastBone.rotation.z = Math.sin(phase * Math.PI * 2 - 1.4) * 0.04;
+    headBone.rotation.x = Math.sin(phase * Math.PI * 4 + 0.6) * 0.022;
   }
 
-  return { root, body, update, legs, gasterG, headG };
+  return { root, mesh, bones, update, bodyBone };
 }
