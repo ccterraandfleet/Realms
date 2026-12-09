@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0a08">
+<title>Understory · gate one</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0b0a08;overflow:hidden}
+  #view{display:block;width:100vw;height:100vh}
+  #hud{position:fixed;left:18px;bottom:16px;color:#d8c9ae;font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;
+       letter-spacing:.14em;text-transform:uppercase;opacity:0;transition:opacity 1.6s ease .4s;pointer-events:none;
+       text-shadow:0 1px 6px #000c}
+  body.live #hud{opacity:.72}
+  #hud b{color:#f0d9ac;font-weight:600}
+  #stamp{position:fixed;right:16px;top:14px;color:#8a7a63;font:10px ui-monospace,monospace;letter-spacing:.16em;opacity:.5}
+  #boot{position:fixed;inset:0;display:grid;place-items:center;background:#0b0a08;color:#7d6f5b;
+        font:12px ui-monospace,monospace;letter-spacing:.3em;text-transform:uppercase;transition:opacity .8s}
+  body.live #boot{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="boot">focusing lens…</div>
+<div id="hud"><b>Understory</b> · gate one<br>one worker, walking · <span id="fps">—</span></div>
+<div id="stamp">BUILD 2026-12-09</div>
+<script type="module">
+  import('./main.js').catch(e => {
+    document.getElementById('boot').textContent = 'failed: ' + e.message;
+    console.error(e);
+  });
+</script>
+</body>
+</html>
