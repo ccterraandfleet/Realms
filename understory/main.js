@@ -43,7 +43,7 @@ scene.environment = envRT.texture;
 pmrem.dispose();
 
 /* ---------------------------------------------------------------------- light */
-const key = new THREE.DirectionalLight(0xffcf96, 3.6);
+const key = new THREE.DirectionalLight(0xffd6a2, 5.4);
 key.position.set(-9, 7.5, -13);
 key.castShadow = true;
 key.shadow.mapSize.set(TIERS[quality].shadow, TIERS[quality].shadow);
@@ -54,10 +54,10 @@ key.shadow.bias = -0.0006;
 key.shadow.radius = 3;
 scene.add(key, key.target);
 
-const fill = new THREE.DirectionalLight(0xa8c2d8, 0.34);
+const fill = new THREE.DirectionalLight(0xa8c2d8, 0.085);
 scene.add(fill, fill.target);
 
-const hemi = new THREE.HemisphereLight(0xc2d8e4, 0x5a4330, 0.20);
+const hemi = new THREE.HemisphereLight(0xb8cfe0, 0x241a10, 0.022);
 scene.add(hemi);
 
 /* ------------------------------------------------------------------- textures */
@@ -82,7 +82,7 @@ const groundGeo = new THREE.PlaneGeometry(240, 240, 1, 1);
 const groundMat = new THREE.MeshStandardMaterial({
   map: albedo, normalMap: normal, roughnessMap: rough, aoMap: ao,
   normalScale: new THREE.Vector2(1.35, 1.35),
-  roughness: 0.94, metalness: 0.0, envMapIntensity: 0.30,
+  roughness: 0.72, metalness: 0.0, envMapIntensity: 0.30,
 });
 groundGeo.setAttribute('uv2', groundGeo.attributes.uv);
 const ground = new THREE.Mesh(groundGeo, groundMat);
@@ -103,7 +103,7 @@ function rockGeo(seed) {
   g.computeVertexNormals();
   return g;
 }
-const pebbleMat = new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0, envMapIntensity: 0.42, vertexColors: false });
+const pebbleMat = new THREE.MeshStandardMaterial({ roughness: 0.30, metalness: 0.0, envMapIntensity: 0.55, vertexColors: false });
 const PEBBLES = 220;
 const pebbleMesh = new THREE.InstancedMesh(rockGeo(1.7), pebbleMat, PEBBLES);
 pebbleMesh.castShadow = true; pebbleMesh.receiveShadow = true;
@@ -156,16 +156,17 @@ function backdropTex() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const g = c.getContext('2d');
   const base = g.createLinearGradient(0, 0, 0, 256);
-  base.addColorStop(0.00, '#4a5a3e');
-  base.addColorStop(0.30, '#7d8a55');
-  base.addColorStop(0.52, '#c9b271');
-  base.addColorStop(0.68, '#f0d79b');
-  base.addColorStop(0.82, '#fbeec2');
-  base.addColorStop(1.00, '#e8d49c');
+  base.addColorStop(0.00, '#14240f');
+  base.addColorStop(0.24, '#2f4d1c');
+  base.addColorStop(0.44, '#3f7024');
+  base.addColorStop(0.58, '#5a9a34');
+  base.addColorStop(0.72, '#86c04c');
+  base.addColorStop(0.86, '#b4dc7a');
+  base.addColorStop(1.00, '#33461c');
   g.fillStyle = base; g.fillRect(0, 0, 512, 256);
-  const blobs = [[0.18,0.30,170,'#fff0c0'],[0.44,0.22,210,'#fff6d8'],[0.70,0.36,180,'#d6dc9a'],
-                 [0.88,0.26,150,'#ffe9b4'],[0.30,0.62,140,'#8e9a5e'],[0.60,0.70,150,'#a9a866'],
-                 [0.10,0.68,130,'#9a8a52'],[0.95,0.66,140,'#b8a05c'],[0.52,0.50,120,'#ffe8b0']];
+  const blobs = [[0.18,0.34,180,'#d8ec8a'],[0.44,0.24,220,'#f2ffc0'],[0.70,0.40,190,'#a8c460'],
+                 [0.88,0.28,160,'#e8f6a0'],[0.30,0.66,150,'#4a6428'],[0.60,0.74,160,'#6a8434'],
+                 [0.10,0.70,140,'#3d5622'],[0.95,0.68,150,'#57712a'],[0.52,0.52,130,'#c2d878']];
   for (const [x,y,r,col] of blobs) {
     const grd = g.createRadialGradient(x*512, y*256, 0, x*512, y*256, r);
     grd.addColorStop(0, col); grd.addColorStop(1, 'rgba(0,0,0,0)');
@@ -185,8 +186,12 @@ const bok = new THREE.Group();
 for (let i = 0; i < 26; i++) {
   const g = new THREE.SphereGeometry(0.35 + Math.random() * 1.1, 8, 6);
   const warm = Math.random();
+  /* mostly sunlit foliage, a few warm glints: the bokeh in a real macro shot */
+  const green = Math.random() > 0.28;
   const m = new THREE.MeshBasicMaterial({
-    color: new THREE.Color().setHSL(0.09 + warm * 0.11, 0.62, 0.46 + Math.random() * 0.30),
+    color: green
+      ? new THREE.Color().setHSL(0.20 + warm * 0.10, 0.42 + Math.random() * 0.22, 0.30 + Math.random() * 0.38)
+      : new THREE.Color().setHSL(0.10 + warm * 0.06, 0.55, 0.55 + Math.random() * 0.30),
   });
   const s = new THREE.Mesh(g, m);
   s.position.set((Math.random() - 0.5) * 62, 2 + Math.random() * 26, -26 - Math.random() * 46);
@@ -194,14 +199,43 @@ for (let i = 0; i < 26; i++) {
 }
 scene.add(bok);
 
+/* ---------------------------------------------------------------- moss on the soil */
+const mossMat = new THREE.MeshStandardMaterial({ color: 0x557a2e, roughness: 0.95, metalness: 0 });
+for (let i = 0; i < 26; i++) {
+  const r = 1.2 + Math.random() * 4.5;
+  const g = new THREE.CircleGeometry(r, 14);
+  const m = new THREE.Mesh(g, mossMat);
+  m.rotation.x = -Math.PI / 2;
+  m.rotation.z = Math.random() * 6.28;
+  const a = Math.random() * 6.28, d = 3 + Math.random() * 26;
+  m.position.set(Math.cos(a) * d, 0.012, Math.sin(a) * d);
+  m.scale.set(1, 0.55 + Math.random() * 0.7, 1);
+  m.receiveShadow = true;
+  scene.add(m);
+}
+
+/* ------------------------------------------- out-of-focus foliage behind the trail */
+const foliage = new THREE.Group();
+const leafMat = new THREE.MeshStandardMaterial({ color: 0x8fbf4e, roughness: 0.78, metalness: 0, side: THREE.DoubleSide });
+const leafMat2 = new THREE.MeshStandardMaterial({ color: 0xc2e07c, roughness: 0.72, metalness: 0, side: THREE.DoubleSide });
+for (let i = 0; i < 40; i++) {
+  const w = 10 + Math.random() * 26, h = 8 + Math.random() * 22;
+  const g = new THREE.PlaneGeometry(w, h, 1, 1);
+  const m = new THREE.Mesh(g, Math.random() > 0.5 ? leafMat : leafMat2);
+  m.position.set((Math.random() - 0.5) * 110, 1 + Math.random() * 30, 10 + Math.random() * 55);
+  m.rotation.set((Math.random() - 0.5) * 1.4, Math.random() * 6.28, (Math.random() - 0.5) * 1.0);
+  foliage.add(m);
+}
+scene.add(foliage);
+
 /* ------------------------------------------------------------------ dew drop */
 const dropG = new THREE.Group();
-dropG.position.set(2.55, 0.30, 2.15);
+dropG.position.set(-1.5, 0.26, -3.2);
 const dropOuter = new THREE.Mesh(
-  new THREE.SphereGeometry(0.30, 24, 18),
+  new THREE.SphereGeometry(0.42, 26, 20),
   new THREE.MeshPhysicalMaterial({
     color: 0xffffff, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.42,
-    clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.5, ior: 1.33,
+    clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.4, ior: 1.33,
   })
 );
 dropOuter.scale.set(1, 0.86, 1);
@@ -385,7 +419,7 @@ const finalMat = new THREE.ShaderMaterial({
     tDepth: { value: null },
     near: { value: camera.near }, far: { value: camera.far },
     focus: { value: 12 }, strength: { value: 13 },
-    bloom: { value: TIERS[quality].bloom }, ca: { value: 0.0016 }, grain: { value: 0.055 }, exposure: { value: 1.00 },
+    bloom: { value: TIERS[quality].bloom }, ca: { value: 0.0016 }, grain: { value: 0.055 }, exposure: { value: 0.90 },
     dofOn: { value: new URLSearchParams(location.search).get('dof') === '0' ? 0 : 1 },
     time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) },
   },
@@ -425,6 +459,10 @@ const finalMat = new THREE.ShaderMaterial({
     col *= mix(0.42, 1.0, vig);
 
     col = aces(col * exposure);
+    /* real photographs are far less saturated than a raw render */
+    float lg = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(vec3(lg), col, 0.50);
+    /* lift contrast so both ends of the histogram are populated */
     col = mix(col, smoothstep(0.0, 1.0, col), 0.34);
 
     /* film grain, strongest in the shadows like real sensor noise */
