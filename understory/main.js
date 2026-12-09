@@ -8,7 +8,8 @@ const TIERS = {
   high: { pr: 1.5, shadow: 2048, samples: 40, maxBlur: 22, bloom: 0.42 },
   low:  { pr: 1.0, shadow: 1024, samples: 16, maxBlur: 14, bloom: 0.34 },
 };
-let quality = TIERS[QP.get('q')] ? QP.get('q') : 'high';
+let quality = TIERS[QP.get('q')] ? QP.get('q')
+  : ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4) ? 'low' : 'high';
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, TIERS[quality].pr));
@@ -696,7 +697,7 @@ function frame(now) {
   /* frame budget watch: drop a tier rather than crawl */
   if (!qualityLocked) {
     fpsAcc += dt; fpsN++;
-    if (fpsN === 40) {
+    if (fpsN === 10) {
       const avg = fpsAcc / fpsN;
       if (avg > 1 / 24 && quality === 'high') { applyQuality('low'); }
       qualityLocked = true;
