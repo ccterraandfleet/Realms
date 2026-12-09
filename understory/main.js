@@ -3,6 +3,7 @@ import { buildAnt } from './ant.js';
 
 const QP = new URLSearchParams(location.search);
 const NO_SHADOW = QP.get('shadow') === '0';
+const SILHOUETTE = QP.get('silhouette') === '1';
 const TIERS = {
   high: { pr: 1.5, shadow: 2048, samples: 40, maxBlur: 22, bloom: 0.42 },
   low:  { pr: 1.0, shadow: 1024, samples: 16, maxBlur: 14, bloom: 0.34 },
@@ -467,6 +468,19 @@ let camOrbit = 0.55;
 let last = performance.now(), t = 0, ready = false;
 let fpsAcc = 0, fpsN = 0, fpsTick = 0, fpsFrames = 0, qualityLocked = !!QP.get('q');
 
+const silCam = new THREE.OrthographicCamera(-2.7, 2.7, 1.7, -1.7, 0.1, 60);
+const silMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+function setupSilhouette() {
+  scene.background = new THREE.Color(0x000000);
+  scene.environment = null;
+  const keep = hero.root;
+  for (const c of [...scene.children]) if (c !== keep) scene.remove(c);
+  keep.traverse(o => { if (o.isMesh) o.material = silMat; });
+  keep.position.set(0, 0, 0);
+  keep.rotation.y = 0;
+  renderer.shadowMap.enabled = false;
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -532,6 +546,17 @@ function frame(now) {
   dofMat.uniforms.focus.value = focusDist;
   finalMat.uniforms.focus.value = focusDist;
   finalMat.uniforms.time.value = t;
+
+  if (SILHOUETTE) {
+    hero.root.position.set(0, 0, 0);
+    camTarget.set(0, 0.60, 0);
+    camera.position.set(1.9, 1.05, -10.6);
+    camera.lookAt(0, 0.62, 0);
+    renderer.setRenderTarget(null);
+    renderer.clear();
+    renderer.render(scene, camera);
+    return;
+  }
 
   renderer.setRenderTarget(rtScene);
   renderer.clear();
@@ -604,6 +629,7 @@ function frame(now) {
 }
 
 resize();
+if (SILHOUETTE) setupSilhouette();
 window.__us = {
   get depth(){ return [rtDepth.texture.image?.width, rtDepth.texture.image?.height]; },
   camera, scene, renderer, dofMat, finalMat, hero,

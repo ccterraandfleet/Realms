@@ -35,6 +35,18 @@ function placeBetween(mesh, a, b) {
   return mesh;
 }
 
+function strut(a, b, r0, r1, mat) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  const g = new THREE.CylinderGeometry(r1, r0, len, 8, 1, false);
+  g.translate(0, len / 2, 0);
+  const m = new THREE.Mesh(g, mat);
+  m.position.copy(a);
+  m.quaternion.setFromUnitVectors(UP, dir.clone().normalize());
+  m.castShadow = true;
+  return m;
+}
+
 export function buildAnt(opts = {}) {
   const mat = opts.material;
   const root = new THREE.Group();
@@ -53,12 +65,16 @@ export function buildAnt(opts = {}) {
 
   /* ---- head: wedge, flattened, wider at the back ---- */
   const headG = new THREE.Group();
-  headG.position.set(0, 0.03, 1.50);
+  headG.position.set(0, 0.03, 1.46);
   body.add(headG);
   const head = new THREE.Mesh(lumpy(new THREE.SphereGeometry(1, 22, 16), 0.045, 7), mat);
   head.scale.set(0.325, 0.285, 0.375);
   head.castShadow = true;
   headG.add(head); parts.push(head);
+
+  /* cervix: without this the head floats off the thorax */
+  const neck = strut(new THREE.Vector3(0, 0.025, 0.88), new THREE.Vector3(0, 0.03, 1.16), 0.125, 0.105, mat);
+  body.add(neck); parts.push(neck);
 
   /* mandibles */
   const mand = [];
@@ -110,10 +126,12 @@ export function buildAnt(opts = {}) {
     parts.push(scape, funic);
   }
 
-  /* ---- petiole: the waist node ---- */
-  const pet = new THREE.Mesh(lumpy(new THREE.SphereGeometry(0.125, 14, 10), 0.07, 11), mat);
-  pet.scale.set(0.62, 1.0, 0.55);
-  pet.position.set(0, 0.02, -0.58);
+  /* ---- petiole: a narrow waist that actually joins thorax to gaster ---- */
+  const waist = strut(new THREE.Vector3(0, 0.005, -0.24), new THREE.Vector3(0, -0.01, -0.74), 0.082, 0.070, mat);
+  body.add(waist); parts.push(waist);
+  const pet = new THREE.Mesh(lumpy(new THREE.SphereGeometry(0.105, 14, 10), 0.07, 11), mat);
+  pet.scale.set(0.70, 1.15, 0.62);
+  pet.position.set(0, 0.005, -0.47);
   pet.castShadow = true;
   body.add(pet); parts.push(pet);
 
@@ -153,6 +171,10 @@ export function buildAnt(opts = {}) {
       const idx = pair * 2 + (side > 0 ? 1 : 0);
       const hip = new THREE.Vector3(LEG.hips[pair][0] * side, LEG.hips[pair][1], LEG.hips[pair][2]);
       const rest = new THREE.Vector3(LEG.feet[pair][0] * side, LEG.feet[pair][1], LEG.feet[pair][2]);
+      const coxa = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), mat);
+      coxa.position.copy(hip);
+      coxa.castShadow = true;
+      body.add(coxa);
       const f = seg(LEG.femur, 0.052, 0.040, mat); f.userData.baseLen = LEG.femur;
       const t = seg(LEG.tibia, 0.040, 0.028, mat); t.userData.baseLen = LEG.tibia;
       const r = seg(LEG.tarsus, 0.028, 0.014, mat); r.userData.baseLen = LEG.tarsus;

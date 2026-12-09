@@ -2,6 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+/* GitHub Pages caches these files for 10 minutes; force one fresh load so a
+   fix can never be mistaken for still being broken. */
+if (!location.search.includes('n=')) {
+  var q = location.search ? location.search + '&n=' : '?n=';
+  location.replace(location.pathname + q + Date.now());
+}
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0a08">
 <link rel="icon" href="data:,"><title>Understory · gate one</title>
@@ -24,7 +32,7 @@
 <canvas id="view"></canvas>
 <div id="boot">focusing lens…</div>
 <div id="hud"><b>Understory</b> · gate one<br>one worker, walking · <span id="fps">—</span></div>
-<div id="stamp">BUILD 2026-12-09</div>
+<div id="stamp">BUILD 2026-12-09 04:20</div>
 <script type="module">
   import('./main.js').catch(e => {
     document.getElementById('boot').textContent = 'failed: ' + e.message;
