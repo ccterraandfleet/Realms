@@ -2,6 +2,7 @@ import * as THREE from './lib/three.module.js';
 import { buildAnt } from './ant.js';
 
 const QP = new URLSearchParams(location.search);
+const NO_SHADOW = QP.get('shadow') === '0';
 const TIERS = {
   high: { pr: 1.5, shadow: 2048, samples: 40, maxBlur: 22, bloom: 0.42 },
   low:  { pr: 1.0, shadow: 1024, samples: 16, maxBlur: 14, bloom: 0.34 },
@@ -10,7 +11,7 @@ let quality = TIERS[QP.get('q')] ? QP.get('q') : 'high';
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, TIERS[quality].pr));
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !NO_SHADOW;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -52,11 +53,10 @@ key.shadow.bias = -0.0006;
 key.shadow.radius = 3;
 scene.add(key, key.target);
 
-const fill = new THREE.DirectionalLight(0x9fbcd6, 0.30);
-fill.position.set(7, 5, 9);
-scene.add(fill);
+const fill = new THREE.DirectionalLight(0xa8c2d8, 0.85);
+scene.add(fill, fill.target);
 
-const hemi = new THREE.HemisphereLight(0xbcd4e0, 0x4a3524, 0.17);
+const hemi = new THREE.HemisphereLight(0xc2d8e4, 0x5a4330, 0.30);
 scene.add(hemi);
 
 /* ------------------------------------------------------------------- textures */
@@ -214,21 +214,9 @@ dropG.add(dropOuter, dropInner);
 dropOuter.castShadow = true;
 scene.add(dropG);
 
-/* --------------------------------------------------- near foreground, out of focus */
-const fgGroup = new THREE.Group();
-const fgMat = new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 0.82, metalness: 0 });
-for (let i = 0; i < 5; i++) {
-  const m = new THREE.Mesh(rockGeo(3.1 + i), fgMat);
-  const rad = 0.30 + Math.random() * 0.42;
-  m.scale.set(rad * 1.5, rad, rad * 1.3);
-  m.position.set((Math.random() - 0.5) * 5.0, -0.10 + Math.random() * 0.18, 4.0 + Math.random() * 1.6);
-  fgGroup.add(m);
-}
-scene.add(fgGroup);
-
 /* ------------------------------------------------------------------ chitin */
 const chitin = new THREE.MeshPhysicalMaterial({
-  color: 0x33201a, roughness: 0.38, metalness: 0.0,
+  color: 0x3a251d, roughness: 0.36, metalness: 0.0,
   clearcoat: 1.0, clearcoatRoughness: 0.16,
   sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x8a5a34),
   envMapIntensity: 0.85,
@@ -523,15 +511,22 @@ function frame(now) {
   camera.position.copy(camPos);
   camera.lookAt(camTarget.x + Math.sin(t * 0.37) * 0.025, camTarget.y + 0.02 + Math.sin(t * 0.53) * 0.015, camTarget.z);
 
-  fgGroup.position.x = camTarget.x;
-  fgGroup.position.z = camTarget.z - dist * 0.50;
-  fgGroup.scale.setScalar(dist / 10.6);
   bok.position.x = camTarget.x * 0.7;
   bok.scale.setScalar(Math.max(1, dist / 10.6));
   bok.position.z = (dist - 10.6) * 1.4;
   key.position.set(camTarget.x - 7, 5.2, camTarget.z - 12);
   key.target.position.copy(camTarget);
   key.target.updateMatrixWorld();
+
+  /* fill sits on the camera's side so the surface we can see is modelled,
+     otherwise a backlit ant is just a black cut-out */
+  fill.position.set(
+    camTarget.x + (camera.position.x - camTarget.x) * 0.65,
+    camTarget.y + 2.1,
+    camTarget.z + (camera.position.z - camTarget.z) * 0.65
+  );
+  fill.target.position.copy(camTarget);
+  fill.target.updateMatrixWorld();
 
   const focusDist = camera.position.distanceTo(camTarget);
   dofMat.uniforms.focus.value = focusDist;
