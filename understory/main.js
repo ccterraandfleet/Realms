@@ -489,7 +489,12 @@ function frame(now) {
   const hp = hero.root.position;
   camTarget.lerp(new THREE.Vector3(hp.x, 0.60, hp.z), 1 - Math.pow(0.0015, dt));
   camOrbit += Math.sin(t * 0.11) * 0.0016;
-  const dist = 10.6;
+  /* hold the subject's size constant across aspect ratios: portrait screens
+     have a much narrower horizontal field, so the lens pulls back. */
+  const vHalf = camera.fov * Math.PI / 360;
+  const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+  const designHalf = Math.atan(Math.tan(vHalf) * 1.6);
+  const dist = Math.min(24, Math.max(10.6, 10.6 * Math.tan(designHalf) / Math.tan(hHalf)));
   camPos.set(
     camTarget.x + Math.sin(camOrbit) * dist * 0.30 + Math.sin(t * 0.73) * 0.035,
     1.02 + Math.sin(t * 0.41) * 0.022,
@@ -498,8 +503,12 @@ function frame(now) {
   camera.position.copy(camPos);
   camera.lookAt(camTarget.x + Math.sin(t * 0.37) * 0.025, camTarget.y + 0.02 + Math.sin(t * 0.53) * 0.015, camTarget.z);
 
-  fgGroup.position.x = camTarget.x; fgGroup.position.z = camTarget.z - 5.4;
+  fgGroup.position.x = camTarget.x;
+  fgGroup.position.z = camTarget.z - dist * 0.50;
+  fgGroup.scale.setScalar(dist / 10.6);
   bok.position.x = camTarget.x * 0.7;
+  bok.scale.setScalar(Math.max(1, dist / 10.6));
+  bok.position.z = (dist - 10.6) * 1.4;
   key.position.set(camTarget.x - 7, 5.2, camTarget.z - 12);
   key.target.position.copy(camTarget);
   key.target.updateMatrixWorld();
