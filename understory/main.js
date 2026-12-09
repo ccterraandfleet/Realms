@@ -5,8 +5,8 @@ const QP = new URLSearchParams(location.search);
 const NO_SHADOW = QP.get('shadow') === '0';
 const SILHOUETTE = QP.get('silhouette') === '1';
 const TIERS = {
-  high: { pr: 1.5, shadow: 2048, samples: 56, maxBlur: 13, bloom: 0.24 },
-  low:  { pr: 1.0, shadow: 1024, samples: 20, maxBlur: 9, bloom: 0.20 },
+  high: { pr: 1.0, shadow: 1024, samples: 14, maxBlur: 13, bloom: 0.24 },
+  low:  { pr: 0.85, shadow: 768, samples: 10, maxBlur: 9, bloom: 0.20 },
 };
 let quality = TIERS[QP.get('q')] ? QP.get('q')
   : ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4) ? 'low' : 'high';
@@ -219,7 +219,7 @@ for (let i = 0; i < 26; i++) {
 const foliage = new THREE.Group();
 const leafMat = new THREE.MeshStandardMaterial({ color: 0x8fbf4e, roughness: 0.78, metalness: 0, side: THREE.DoubleSide });
 const leafMat2 = new THREE.MeshStandardMaterial({ color: 0xc2e07c, roughness: 0.72, metalness: 0, side: THREE.DoubleSide });
-for (let i = 0; i < 40; i++) {
+for (let i = 0; i < 22; i++) {
   const w = 10 + Math.random() * 26, h = 8 + Math.random() * 22;
   const g = new THREE.PlaneGeometry(w, h, 1, 1);
   const m = new THREE.Mesh(g, Math.random() > 0.5 ? leafMat : leafMat2);
@@ -366,6 +366,7 @@ const dofMat = new THREE.ShaderMaterial({
     float c0 = coc(d0);
     vec3 acc = texture2D(tDiffuse, uv).rgb;
     float wsum = 1.0;
+    if(c0 < 0.6){ gl_FragColor = vec4(acc, 1.0); return; }
     if(c0 > 0.6){
       const int N = 40;
       for(int i=0;i<N;i++){
@@ -489,7 +490,7 @@ function resize() {
   const pr = Math.min(devicePixelRatio, 1.5);
   renderer.setPixelRatio(pr);
   renderer.setSize(w, h, false);
-  const W = Math.floor(w * pr), H = Math.floor(h * pr);
+  const W = Math.floor(w * pr * renderScale), H = Math.floor(h * pr * renderScale);
   camera.aspect = w / h;
   /* portrait screens have a very narrow horizontal field; widen the vertical
      so a column running away from the lens still fits in frame */
@@ -500,7 +501,7 @@ function resize() {
   rtScene = new THREE.WebGLRenderTarget(W, H, {
     minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
     type: THREE.HalfFloatType, depthBuffer: true,
-    samples: quality === 'high' ? 4 : 0,
+    samples: quality === 'high' ? 2 : 0,
   });
   if (rtDepth) rtDepth.dispose();
   rtDepth = new THREE.WebGLRenderTarget(Math.max(1, W >> 1), Math.max(1, H >> 1), {
@@ -542,7 +543,8 @@ let camOrbit = 0.55;
 
 /* --------------------------------------------------------------------- loop */
 let last = performance.now(), t = 0, tGlobal = 0, ready = false;
-let fpsAcc = 0, fpsN = 0, fpsTick = 0, fpsFrames = 0, qualityLocked = !!QP.get('q');
+let renderScale = 1.0;
+let fpsAcc = 0, fpsN = 0, fpsTick = 0, fpsFrames = 0, adaptAcc = 0, adaptN = 0, qualityLocked = !!QP.get("q");
 
 const silCam = new THREE.OrthographicCamera(-2.7, 2.7, 1.7, -1.7, 0.1, 60);
 const silMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -560,7 +562,8 @@ function setupSilhouette() {
 function frame(now) {
   requestAnimationFrame(frame);
   const frozen = window.__us && window.__us.freeze;
-  const dt = frozen ? 0 : Math.min(0.05, (now - last) / 1000);
+  const rawDt = frozen ? 0 : (now - last) / 1000;
+  const dt = Math.min(0.05, rawDt);
   last = now;
   t += dt; tGlobal += dt;
 
@@ -612,12 +615,12 @@ function frame(now) {
      the rest of the column falls away into warm blur behind them. */
   camOrbit += Math.sin(t * 0.07) * 0.0009;
   camPos.set(
-    1.9 + Math.sin(camOrbit) * 0.5 + Math.sin(t * 0.29) * 0.05,
-    1.10 + Math.sin(t * 0.37) * 0.02,
-    -10.5 + Math.sin(t * 0.21) * 0.12
+    1.9 + Math.sin(camOrbit) * 0.10 + Math.sin(t * 0.29) * 0.010,
+    1.10 + Math.sin(t * 0.37) * 0.005,
+    -10.5 + Math.sin(t * 0.21) * 0.025
   );
   camera.position.copy(camPos);
-  camTarget.set(0.15 + Math.sin(t * 0.31) * 0.04, 0.52, 14);
+  camTarget.set(0.15 + Math.sin(t * 0.31) * 0.008, 0.52, 14);
   camera.lookAt(camTarget);
 
   /* focus on the nearest ant actually in front of the lens, so the foreground
@@ -700,15 +703,28 @@ function frame(now) {
     document.body.classList.add('live');
   }
   /* frame budget watch: drop a tier rather than crawl */
+  /* hold a smooth frame rate by scaling render resolution, not by softening the
+     image: motion reads as blur when frames are late, so late frames are the thing
+     to remove. */
   if (!qualityLocked) {
-    fpsAcc += dt; fpsN++;
+    fpsAcc += rawDt; fpsN++;
     if (fpsN === 10) {
       const avg = fpsAcc / fpsN;
       if (avg > 1 / 24 && quality === 'high') { applyQuality('low'); }
       qualityLocked = true;
     }
   }
-  fpsTick += dt; fpsFrames++;
+  adaptAcc += rawDt; adaptN++;
+  if (adaptAcc >= 0.4) {
+    const avg = adaptAcc / adaptN;
+    if (avg > 1 / 46 && renderScale > 0.7) {
+      renderScale = Math.max(0.7, renderScale - 0.1); resize();
+    } else if (avg < 1 / 62 && renderScale < 1.0) {
+      renderScale = Math.min(1.0, renderScale + 0.05); resize();
+    }
+    adaptAcc = 0; adaptN = 0;
+  }
+  fpsTick += rawDt; fpsFrames++;
   if (fpsTick >= 0.5) {
     const el = document.getElementById('fps');
     if (el) el.textContent = Math.round(fpsFrames / fpsTick) + ' fps · ' + quality;
@@ -720,6 +736,7 @@ resize();
 if (SILHOUETTE) setupSilhouette();
 window.__us = {
   get depth(){ return [rtDepth.texture.image?.width, rtDepth.texture.image?.height]; },
+  get renderScale(){ return renderScale; }, get adaptAcc(){ return adaptAcc; },
   camera, scene, renderer, dofMat, finalMat, ants,
   get rtDepth(){ return rtDepth; }, get rtScene(){ return rtScene; },
   debug: new URLSearchParams(location.search).get('debug') || '',
