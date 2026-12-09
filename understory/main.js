@@ -43,7 +43,7 @@ scene.environment = envRT.texture;
 pmrem.dispose();
 
 /* ---------------------------------------------------------------------- light */
-const key = new THREE.DirectionalLight(0xffcf96, 3.05);
+const key = new THREE.DirectionalLight(0xffcf96, 3.6);
 key.position.set(-9, 7.5, -13);
 key.castShadow = true;
 key.shadow.mapSize.set(TIERS[quality].shadow, TIERS[quality].shadow);
@@ -54,10 +54,10 @@ key.shadow.bias = -0.0006;
 key.shadow.radius = 3;
 scene.add(key, key.target);
 
-const fill = new THREE.DirectionalLight(0xa8c2d8, 0.50);
+const fill = new THREE.DirectionalLight(0xa8c2d8, 0.34);
 scene.add(fill, fill.target);
 
-const hemi = new THREE.HemisphereLight(0xc2d8e4, 0x5a4330, 0.30);
+const hemi = new THREE.HemisphereLight(0xc2d8e4, 0x5a4330, 0.20);
 scene.add(hemi);
 
 /* ------------------------------------------------------------------- textures */
@@ -220,11 +220,11 @@ const chitin = new THREE.MeshPhysicalMaterial({
   color: 0x2c1a12, roughness: 0.42, metalness: 0.0,
   clearcoat: 0.85, clearcoatRoughness: 0.22,
   sheen: 0.15, sheenRoughness: 0.65, sheenColor: new THREE.Color(0x5a3420),
-  envMapIntensity: 0.18, vertexColors: false,
+  envMapIntensity: 0.30, vertexColors: false,
 });
 chitin.onBeforeCompile = (sh) => {
   sh.uniforms.uRim = { value: new THREE.Color(0xffb271) };
-  sh.uniforms.uRimStrength = { value: 0.42 };
+  sh.uniforms.uRimStrength = { value: 0.50 };
   sh.uniforms.uRimPower = { value: 2.1 };
   sh.fragmentShader = sh.fragmentShader
     .replace('void main() {', 'uniform vec3 uRim;\nuniform float uRimStrength;\nuniform float uRimPower;\nvoid main() {')
@@ -243,8 +243,8 @@ const asset = buildAntAsset();
 const ants = [];
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const TRAIL = new THREE.CatmullRomCurve3([
-  V3(-74, 0, 27), V3(-48, 0, 15), V3(-24, 0, 6), V3(0, 0, 0),
-  V3(25, 0, -6.5), V3(52, 0, -16), V3(80, 0, -28), V3(108, 0, -44),
+  V3(-9, 0, -58), V3(-3.5, 0, -30), V3(-0.5, 0, -10), V3(0.5, 0, 1),
+  V3(0, 0, 12), V3(-2, 0, 26), V3(-6, 0, 44), V3(-11, 0, 64),
 ]);
 const TRAIL_LEN = TRAIL.getLength();
 const NT = 500, trailPts = [], trailTan = [];
@@ -313,7 +313,7 @@ const dofMat = new THREE.ShaderMaterial({
   uniforms: {
     tDiffuse: { value: null }, tDepth: { value: null },
     near: { value: camera.near }, far: { value: camera.far },
-    focus: { value: 12 }, strength: { value: 6.5 }, maxBlur: { value: TIERS[quality].maxBlur },
+    focus: { value: 12 }, strength: { value: 10 }, maxBlur: { value: TIERS[quality].maxBlur },
     samples: { value: TIERS[quality].samples },
     res: { value: new THREE.Vector2(1, 1) },
   },
@@ -565,21 +565,18 @@ function frame(now) {
   }
   crumbs.instanceMatrix.needsUpdate = true;
 
-  /* the lens stands beside the trail and looks ALONG the column, so the ants
-     recede into the blur instead of lining up shoulder to shoulder */
-  camOrbit += Math.sin(t * 0.09) * 0.0010;
-  const baseP = sampleTrail(TRAIL_LEN * 0.085);
-  const nx = -baseP.t.z, nz = baseP.t.x;
-  const look = sampleTrail(TRAIL_LEN * 0.24).p;
-  camTarget.lerp(new THREE.Vector3(look.x, 0.55, look.z), 1 - Math.pow(0.004, dt));
-  const side = 7.4 + Math.sin(camOrbit) * 1.6 + Math.sin(t * 0.61) * 0.05;
+  /* The lens stands low and CLOSE beside the trail and looks along it. Ants
+     stream past a few millimetres away, filling the frame like gate one, and
+     the rest of the column falls away into warm blur behind them. */
+  camOrbit += Math.sin(t * 0.07) * 0.0009;
   camPos.set(
-    baseP.p.x + nx * side,
-    1.55 + Math.sin(t * 0.43) * 0.03,
-    baseP.p.z + nz * side
+    1.9 + Math.sin(camOrbit) * 0.5 + Math.sin(t * 0.29) * 0.05,
+    1.10 + Math.sin(t * 0.37) * 0.02,
+    -10.5 + Math.sin(t * 0.21) * 0.12
   );
   camera.position.copy(camPos);
-  camera.lookAt(camTarget.x + Math.sin(t * 0.33) * 0.05, camTarget.y + Math.sin(t * 0.47) * 0.02, camTarget.z);
+  camTarget.set(0.15 + Math.sin(t * 0.31) * 0.04, 0.52, 14);
+  camera.lookAt(camTarget);
 
   /* focus on the nearest ant actually in front of the lens, so the foreground
      rank is sharp and the rest of the trail falls away behind it */
@@ -589,7 +586,7 @@ function frame(now) {
     if (Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15 && v.z < 1) dists.push(camera.position.distanceTo(e.a.root.position));
   }
   dists.sort((p, q) => p - q);
-  const focusDist = dists.length ? dists[Math.floor(dists.length * 0.35)] : 12;
+  const focusDist = dists.length ? dists[Math.floor(dists.length * 0.18)] : 10;
   dofMat.uniforms.focus.value = focusDist;
   finalMat.uniforms.focus.value = focusDist;
   finalMat.uniforms.time.value = t;
