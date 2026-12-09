@@ -1,9 +1,15 @@
 import * as THREE from './lib/three.module.js';
 import { buildAnt } from './ant.js';
 
+const QP = new URLSearchParams(location.search);
+const TIERS = {
+  high: { pr: 1.5, shadow: 2048, samples: 40, maxBlur: 22, bloom: 0.42 },
+  low:  { pr: 1.0, shadow: 1024, samples: 16, maxBlur: 14, bloom: 0.34 },
+};
+let quality = TIERS[QP.get('q')] ? QP.get('q') : 'high';
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, TIERS[quality].pr));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NoToneMapping;
@@ -38,7 +44,7 @@ pmrem.dispose();
 const key = new THREE.DirectionalLight(0xffcf96, 3.05);
 key.position.set(-9, 7.5, -13);
 key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048);
+key.shadow.mapSize.set(TIERS[quality].shadow, TIERS[quality].shadow);
 key.shadow.camera.left = -7; key.shadow.camera.right = 7;
 key.shadow.camera.top = 7; key.shadow.camera.bottom = -7;
 key.shadow.camera.near = 1; key.shadow.camera.far = 45;
@@ -288,14 +294,15 @@ const dofMat = new THREE.ShaderMaterial({
   uniforms: {
     tDiffuse: { value: null }, tDepth: { value: null },
     near: { value: camera.near }, far: { value: camera.far },
-    focus: { value: 12 }, strength: { value: 13 }, maxBlur: { value: 22 },
+    focus: { value: 12 }, strength: { value: 13 }, maxBlur: { value: TIERS[quality].maxBlur },
+    samples: { value: TIERS[quality].samples },
     res: { value: new THREE.Vector2(1, 1) },
   },
   vertexShader: VS,
   fragmentShader: `
   precision highp float;
   uniform sampler2D tDiffuse; uniform sampler2D tDepth;
-  uniform float near, far, focus, strength, maxBlur;
+  uniform float near, far, focus, strength, maxBlur, samples;
   uniform vec2 res;
   varying vec2 vUv;
   float coc(float d){ return clamp(abs(d - focus) / max(d, 0.001) * strength, 0.0, maxBlur); }
@@ -308,8 +315,9 @@ const dofMat = new THREE.ShaderMaterial({
     if(c0 > 0.6){
       const int N = 40;
       for(int i=0;i<N;i++){
+        if(float(i) >= samples) break;
         float fi = float(i) + 0.5;
-        float rr = sqrt(fi / float(N)) * c0;
+        float rr = sqrt(fi / samples) * c0;
         float ang = fi * 2.39996323;
         vec2 suv = uv + vec2(cos(ang), sin(ang)) * rr / res;
         vec3 sc = texture2D(tDiffuse, suv).rgb;
@@ -358,7 +366,7 @@ const finalMat = new THREE.ShaderMaterial({
     tDepth: { value: null },
     near: { value: camera.near }, far: { value: camera.far },
     focus: { value: 12 }, strength: { value: 13 },
-    bloom: { value: 0.42 }, ca: { value: 0.0016 }, grain: { value: 0.055 }, exposure: { value: 1.00 },
+    bloom: { value: TIERS[quality].bloom }, ca: { value: 0.0016 }, grain: { value: 0.055 }, exposure: { value: 1.00 },
     dofOn: { value: new URLSearchParams(location.search).get('dof') === '0' ? 0 : 1 },
     time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) },
   },
@@ -432,8 +440,8 @@ function resize() {
     type: THREE.HalfFloatType, depthBuffer: true,
   });
   if (rtDepth) rtDepth.dispose();
-  rtDepth = new THREE.WebGLRenderTarget(W, H, {
-    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
+  rtDepth = new THREE.WebGLRenderTarget(Math.max(1, W >> 1), Math.max(1, H >> 1), {
+    minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
     type: THREE.HalfFloatType, depthBuffer: true,
   });
   const hw = Math.max(1, Math.floor(W / 2)), hh = Math.max(1, Math.floor(H / 2));
@@ -451,6 +459,17 @@ function resize() {
 }
 addEventListener('resize', resize);
 
+function applyQuality(name) {
+  quality = name;
+  const t = TIERS[name];
+  key.shadow.mapSize.set(t.shadow, t.shadow);
+  if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; }
+  dofMat.uniforms.maxBlur.value = t.maxBlur;
+  dofMat.uniforms.samples.value = t.samples;
+  finalMat.uniforms.bloom.value = t.bloom;
+  resize();
+}
+
 /* ------------------------------------------------------------------- camera */
 const camTarget = new THREE.Vector3(0, 0.62, 0.2);
 const camPos = new THREE.Vector3();
@@ -458,6 +477,7 @@ let camOrbit = 0.55;
 
 /* --------------------------------------------------------------------- loop */
 let last = performance.now(), t = 0, ready = false;
+let fpsAcc = 0, fpsN = 0, fpsTick = 0, fpsFrames = 0, qualityLocked = !!QP.get('q');
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -570,6 +590,21 @@ function frame(now) {
   if (!ready) {
     ready = true;
     document.body.classList.add('live');
+  }
+  /* frame budget watch: drop a tier rather than crawl */
+  if (!qualityLocked) {
+    fpsAcc += dt; fpsN++;
+    if (fpsN === 40) {
+      const avg = fpsAcc / fpsN;
+      if (avg > 1 / 24 && quality === 'high') { applyQuality('low'); }
+      qualityLocked = true;
+    }
+  }
+  fpsTick += dt; fpsFrames++;
+  if (fpsTick >= 0.5) {
+    const el = document.getElementById('fps');
+    if (el) el.textContent = Math.round(fpsFrames / fpsTick) + ' fps · ' + quality;
+    fpsTick = 0; fpsFrames = 0;
   }
 }
 
